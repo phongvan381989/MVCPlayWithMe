@@ -1600,8 +1600,12 @@ function GetECommerceType() {
     else if (document.getElementById("lazada-e-ecommonerce-type").checked == true) {
         ecommerce = eLazada;
     }
-    else if (document.getElementById("play-with-me-e-ecommonerce-type").checked == true) {
+    else if (document.getElementById("play-with-me-e-ecommonerce-type") != null &&
+        document.getElementById("play-with-me-e-ecommonerce-type").checked == true) {
         ecommerce = ePlayWithMe;
+    }
+    else if (document.getElementById("tiktok-e-ecommonerce-type").checked == true) {
+        ecommerce = eTikTok;
     }
 
     return ecommerce;

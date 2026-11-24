@@ -17,6 +17,7 @@ namespace MVCPlayWithMe.OpenPlatform.API.TikTokShopAPI
     public class TikTokShopOrderAPI
     {
         private const string ORDER_LIST_PATH = "/order/202309/orders/search";
+        private const string ORDER_PRICE_DETAIL_PATH = "/order/202407/orders/{order_id}/price_detail";
 
         /// <summary>
         /// Get Order List from TikTok Shop with comprehensive filters
@@ -38,7 +39,6 @@ namespace MVCPlayWithMe.OpenPlatform.API.TikTokShopAPI
         /// <param name="warehouseIds">Filter by warehouse IDs (max 100)</param>
         /// <returns>Order list response</returns>
         public static async Task<TikTokOrderListResponse> GetOrderListAsync_OnePage(
-            string shopCipher = null,
             int pageSize = 20,
             string pageToken = null,
             string sortField = null,
@@ -60,14 +60,6 @@ namespace MVCPlayWithMe.OpenPlatform.API.TikTokShopAPI
                 if (!isTokenValid)
                 {
                     MyLogger.GetInstance().Error("TikTok auth not found or refresh failed");
-                    return null;
-                }
-
-                // Use provided shopCipher or fallback to global auth
-                string effectiveShopCipher = shopCipher ?? TikTokAuthAPI.tikTokAuth.ShopCipher;
-                if (string.IsNullOrEmpty(effectiveShopCipher))
-                {
-                    MyLogger.GetInstance().Error("Shop cipher is required");
                     return null;
                 }
 
@@ -108,49 +100,28 @@ namespace MVCPlayWithMe.OpenPlatform.API.TikTokShopAPI
 
                 string requestBodyJson = JsonConvert.SerializeObject(requestBody);
 
-                // Query parameters
+                // Query parameters (page_size, page_token, sort_field, sort_order)
                 var queryParams = new Dictionary<string, string>
                 {
-                    { "app_key", TikTokAuthAPI.tikTokAuth.AppKey },
-                    { "timestamp", TikTokSigningHelper.GetTimestamp().ToString() },
-                    { "shop_cipher", effectiveShopCipher },
                     { "page_size", pageSize.ToString() }
                 };
 
-                // Pagination
                 if (!string.IsNullOrEmpty(pageToken))
                     queryParams["page_token"] = pageToken;
 
-                // Sorting
                 if (!string.IsNullOrEmpty(sortField))
                     queryParams["sort_field"] = sortField;
 
                 if (!string.IsNullOrEmpty(sortOrder))
                     queryParams["sort_order"] = sortOrder;
 
-                // Generate signature with request body
-                string signature = TikTokSigningHelper.GenerateSignature(
-                    TikTokAuthAPI.tikTokAuth.AppSecret,
-                    ORDER_LIST_PATH,
-                    queryParams,
-                    requestBodyJson
+                // Build request with helper (auto-adds: Content-Type, x-tts-access-token, app_key, timestamp, sign)
+                var (request, url) = TikTokShopRequestHelper.BuildRequest(
+                    path: ORDER_LIST_PATH,
+                    method: Method.POST,
+                    additionalQueryParams: queryParams,
+                    requestBody: requestBodyJson
                 );
-
-                // Build URL with signature
-                var urlParams = new List<string>();
-                foreach (var param in queryParams)
-                {
-                    urlParams.Add($"{param.Key}={Uri.EscapeDataString(param.Value)}");
-                }
-                urlParams.Add($"sign={signature}");
-
-                string url = $"{TikTokSigningHelper.BASE_URL}{ORDER_LIST_PATH}?{string.Join("&", urlParams)}";
-
-                // Execute POST request
-                RestRequest request = new RestRequest(url, Method.POST);
-                request.AddHeader("Content-Type", "application/json");
-                request.AddHeader("x-tts-access-token", TikTokAuthAPI.tikTokAuth.AccessToken);
-                request.AddParameter("application/json", requestBodyJson, ParameterType.RequestBody);
 
                 IRestResponse response = Common.client.Execute(request);
                 MyLogger.InfoRestLog(Common.client, request, response);
@@ -212,6 +183,7 @@ namespace MVCPlayWithMe.OpenPlatform.API.TikTokShopAPI
                 var allOrders = new List<TikTokOrder>();
                 string pageToken = null;
                 int pageCount = 0;
+                int? totalCount = null;
 
                 do
                 {
@@ -234,6 +206,13 @@ namespace MVCPlayWithMe.OpenPlatform.API.TikTokShopAPI
                         break;
                     }
 
+                    // Store total_count from first response
+                    if (!totalCount.HasValue && response.data?.total_count > 0)
+                    {
+                        totalCount = response.data.total_count;
+                        MyLogger.GetInstance().Info($"Total orders to fetch: {totalCount.Value}");
+                    }
+
                     // Add orders from this page
                     if (response.data?.orders != null && response.data.orders.Count > 0)
                     {
@@ -244,6 +223,13 @@ namespace MVCPlayWithMe.OpenPlatform.API.TikTokShopAPI
                     {
                         MyLogger.GetInstance().Info($"Page {pageCount}: No orders returned");
                         break; // No more orders, exit loop
+                    }
+
+                    // Check if we have collected all orders based on total_count
+                    if (totalCount.HasValue && allOrders.Count >= totalCount.Value)
+                    {
+                        MyLogger.GetInstance().Info($"Collected all orders ({allOrders.Count}/{totalCount.Value}), stopping pagination");
+                        break;
                     }
 
                     // Get next page token
@@ -300,6 +286,169 @@ namespace MVCPlayWithMe.OpenPlatform.API.TikTokShopAPI
             }
 
             return await GetAllOrdersAsync(timeRange, orderStatus, maxPages);
+        }
+
+        /// <summary>
+        /// Get detailed pricing calculation information of an order
+        /// API: GET /order/202407/orders/{order_id}/price_detail
+        /// Includes vouchers, tax, discounts, and breakdown by line item
+        /// </summary>
+        /// <param name="orderId">TikTok Shop order ID</param>
+        /// <param name="shopCipher">Shop cipher (optional, defaults to tikTokAuth.ShopCipher)</param>
+        /// <returns>Order price details response</returns>
+        public static async Task<TikTokOrderPriceDetailsResponse> GetOrderPriceDetailsAsync(
+            string orderId)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(orderId))
+                {
+                    MyLogger.GetInstance().Error("Order ID is required");
+                    return null;
+                }
+
+                // Check and refresh token if needed
+                var isTokenValid = await TikTokAuthAPI.CheckAndRefreshTokenIfNeededAsync();
+                if (!isTokenValid)
+                {
+                    MyLogger.GetInstance().Error("TikTok auth not found or refresh failed");
+                    return null;
+                }
+
+                // Build path with order_id
+                string path = ORDER_PRICE_DETAIL_PATH.Replace("{order_id}", orderId);
+
+                // Build request with helper (auto-adds: Content-Type, x-tts-access-token, app_key, timestamp, shop_cipher, sign)
+                var (request, url) = TikTokShopRequestHelper.BuildRequest(
+                    path: path,
+                    method: Method.GET,
+                    additionalQueryParams: null,
+                    requestBody: null
+                );
+
+                IRestResponse response = Common.client.Execute(request);
+                MyLogger.InfoRestLog(Common.client, request, response);
+
+                if (!response.IsSuccessful)
+                {
+                    MyLogger.GetInstance().Error($"TikTok GetOrderPriceDetails failed: {response.StatusCode} - {response.Content}");
+                    return null;
+                }
+
+                // Parse response
+                JsonSerializerSettings settings = new JsonSerializerSettings
+                {
+                    NullValueHandling = NullValueHandling.Ignore,
+                    MissingMemberHandling = MissingMemberHandling.Ignore
+                };
+
+                TikTokOrderPriceDetailsResponse priceDetailsResponse =
+                    JsonConvert.DeserializeObject<TikTokOrderPriceDetailsResponse>(response.Content, settings);
+
+                return priceDetailsResponse;
+            }
+            catch (Exception ex)
+            {
+                MyLogger.GetInstance().Error($"TikTok GetOrderPriceDetails exception: {ex}");
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Get detailed order information for specific orders
+        /// API: GET /order/202507/orders
+        /// Returns detailed information including order status, shipping addresses, payment details, price and tax info, and package information
+        /// </summary>
+        /// <param name="orderIds">List of TikTok Shop order IDs (max 50)</param>
+        /// <returns>Order detail response with full order information</returns>
+        public static async Task<TikTokOrderDetailResponse> GetOrderDetailAsync(List<string> orderIds)
+        {
+            try
+            {
+                if (orderIds == null || orderIds.Count == 0)
+                {
+                    MyLogger.GetInstance().Error("Order IDs list is required");
+                    return null;
+                }
+
+                if (orderIds.Count > 50)
+                {
+                    MyLogger.GetInstance().Error($"Maximum 50 order IDs allowed, got {orderIds.Count}");
+                    return null;
+                }
+
+                // Check and refresh token if needed
+                bool isTokenValid = await TikTokAuthAPI.CheckAndRefreshTokenIfNeededAsync();
+                if (!isTokenValid)
+                {
+                    MyLogger.GetInstance().Error("TikTok auth not found or refresh failed");
+                    return null;
+                }
+
+                const string ORDER_DETAIL_PATH = "/order/202507/orders";
+
+                // Build query parameters with order IDs
+                var queryParams = new Dictionary<string, string>();
+
+                // Add ids as comma-separated string (TikTok Shop API expects this format for array params in query)
+                queryParams["ids"] = string.Join(",", orderIds);
+
+                // Build request with helper (auto-adds: Content-Type, x-tts-access-token, app_key, timestamp, shop_cipher, sign)
+                var (request, url) = TikTokShopRequestHelper.BuildRequest(
+                    path: ORDER_DETAIL_PATH,
+                    method: Method.GET,
+                    additionalQueryParams: queryParams,
+                    requestBody: null
+                );
+
+                IRestResponse response = Common.client.Execute(request);
+                MyLogger.InfoRestLog(Common.client, request, response);
+
+                if (!response.IsSuccessful)
+                {
+                    MyLogger.GetInstance().Error($"TikTok GetOrderDetail failed: {response.StatusCode} - {response.Content}");
+                    return null;
+                }
+
+                // Parse response
+                JsonSerializerSettings settings = new JsonSerializerSettings
+                {
+                    NullValueHandling = NullValueHandling.Ignore,
+                    MissingMemberHandling = MissingMemberHandling.Ignore
+                };
+
+                TikTokOrderDetailResponse orderDetailResponse =
+                    JsonConvert.DeserializeObject<TikTokOrderDetailResponse>(response.Content, settings);
+
+                return orderDetailResponse;
+            }
+            catch (Exception ex)
+            {
+                MyLogger.GetInstance().Error($"TikTok GetOrderDetail exception: {ex}");
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Get detailed order information for a single order
+        /// API: GET /order/202507/orders
+        /// </summary>
+        /// <param name="orderId">TikTok Shop order ID</param>
+        /// <returns>Order detail response with full order information</returns>
+        public static async Task<TikTokOrder> GetOrderDetailAsync(string orderId)
+        {
+            if (string.IsNullOrEmpty(orderId))
+            {
+                MyLogger.GetInstance().Error("Order ID is required");
+                return null;
+            }
+
+            var orderDetails = await GetOrderDetailAsync(new List<string> { orderId });
+            if(orderDetails != null && orderDetails.data.orders != null && orderDetails.data.orders.Count > 0)
+            {
+                return orderDetails.data.orders[0];
+            }
+            return null;
         }
 
     }

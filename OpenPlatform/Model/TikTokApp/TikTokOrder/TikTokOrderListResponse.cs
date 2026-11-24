@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 
 namespace MVCPlayWithMe.OpenPlatform.Model.TikTokApp.TikTokOrder
 {
@@ -6,11 +6,8 @@ namespace MVCPlayWithMe.OpenPlatform.Model.TikTokApp.TikTokOrder
     /// TikTok Shop Get Order List Response
     /// API: /order/202309/orders/search (POST)
     /// </summary>
-    public class TikTokOrderListResponse
+    public class TikTokOrderListResponse : TikTokCommonResponse
     {
-        public int code { get; set; }
-        public string message { get; set; }
-        public string request_id { get; set; }
         public TikTokOrderListData data { get; set; }
 
         public bool IsSuccess()

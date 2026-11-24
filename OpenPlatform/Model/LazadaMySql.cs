@@ -372,8 +372,6 @@ namespace MVCPlayWithMe.OpenPlatform.Model
                         {
                             await LazadaReadMappingAsync(item, rdr);
                         }
-
-                        lsCommonItem.Add(item);
                     }
                 }
             }

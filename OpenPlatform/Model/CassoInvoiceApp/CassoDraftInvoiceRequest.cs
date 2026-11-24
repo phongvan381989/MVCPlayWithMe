@@ -1,5 +1,6 @@
 ﻿using MVCPlayWithMe.General;
 using MVCPlayWithMe.Models;
+using MVCPlayWithMe.Models.SanPhamModel;
 using System;
 using System.Collections.Generic;
 using System.Configuration;
@@ -168,9 +169,17 @@ namespace MVCPlayWithMe.OpenPlatform.Model.CassoInvoiceApp
                         ? order.list_model_discounted_price[i] : 0;
 
                     string unitOfMeasure = "Cuốn";
-                    if (order.listMapping[i] != null && order.listMapping[i].Count > 1)
+                    if (order.listMapping[i] != null )
                     {
-                        unitOfMeasure = "Bộ";
+                        if (order.listMapping[i].Count > 1)
+                        {
+                            unitOfMeasure = "Bộ";
+                        }
+                        else if (order.listMapping[i].Count == 1 &&
+                            Common.IsComboOrSet(order.listMapping[i][0].product.name))
+                        {
+                            unitOfMeasure = "Bộ";
+                        }
                     }
 
                     items.Add(new OpenApiLineItemInput

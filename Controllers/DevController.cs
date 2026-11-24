@@ -27,6 +27,7 @@ using MVCPlayWithMe.OpenPlatform.Model.ShopeeApp.ShopeeProduct;
 using MVCPlayWithMe.OpenPlatform.Model.TikiApp.Product;
 using MVCPlayWithMe.OpenPlatform.Model.TikTokApp.TikTokAuth;
 using MVCPlayWithMe.OpenPlatform.Model.TikTokApp.TikTokOrder;
+using MVCPlayWithMe.OpenPlatform.Model.TikTokApp.TikTokProduct;
 using MySqlConnector;
 using Newtonsoft.Json;
 using System;
@@ -820,6 +821,11 @@ namespace MVCPlayWithMe.Controllers
             //await ECommerceOrderCheckInvoiceMySql.InsertOrIgnoreAsync("Test Tiki 2",
             //    (int)EECommerceType.TIKI);
             //await OrderMySql.GetListCommonOrderByDateTime_StatusAsync(DateTime.Now.AddDays(-30), CommonOrderStatus.ALL);
+
+            //await TikTokShopOrderAPI.GetOrderPriceDetailsAsync("587198786900756145");
+            //await TikTokShopOrderAPI.GetOrderDetailAsync("587198786900756145");
+            //var tikTokProducts = await TikTokShopProductAPI.GetProductsByCreateTimeAsync(TikTokProductTimeRange.ThirtyDays);
+            var tiktokProduct = await TikTokShopProductAPI.GetProductDetailAsync("1738501933969933344");
 
             return JsonConvert.SerializeObject(result);
         }

@@ -1458,6 +1458,9 @@ function GetEEcommerceTypeFromUrl() {
     else if (window.location.href.includes("LAZADA")) {
         type = eLazada;
     }
+    else if (window.location.href.includes("TIKTOK")) {
+        type = eTikTok;
+    }
     return type;
 }
 

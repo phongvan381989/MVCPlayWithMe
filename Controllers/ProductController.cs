@@ -1777,6 +1777,10 @@ namespace MVCPlayWithMe.Controllers
                     {
                         result = await LazadaProductSupporting.LazadaUpdateQuantityOfOneItemModelAsync(itemId, modelId, conn);
                     }
+                    else if (eType == Common.eTikTok)
+                    {
+                        // (eType == Common.eTikTok)
+                    }
                     else if (eType == Common.ePlayWithMe)
                     {
                         result = await VBNProductSupporting.VBNUpdateQuantityOfOneItemModelAsync((int)itemId, conn);

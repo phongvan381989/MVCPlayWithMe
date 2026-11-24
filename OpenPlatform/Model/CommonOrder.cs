@@ -5,6 +5,7 @@ using MVCPlayWithMe.Models.Order;
 using MVCPlayWithMe.OpenPlatform.Model.LazadaApp.LazadaOrder;
 using MVCPlayWithMe.OpenPlatform.Model.ShopeeApp.ShopeeOrder;
 using MVCPlayWithMe.OpenPlatform.Model.TikiApp.Order;
+using MVCPlayWithMe.OpenPlatform.Model.TikTokApp.TikTokOrder;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -267,7 +268,7 @@ namespace MVCPlayWithMe.OpenPlatform.Model
         {
             ecommerceName = Common.eLazada;
 
-            id = order.order_id;
+            id = -1;
             isBooking = false;
             code = order.order_id.ToString();
             shipCode = order.orderItems[0].tracking_code;
@@ -329,6 +330,62 @@ namespace MVCPlayWithMe.OpenPlatform.Model
 
                     list_model_discounted_price.Add(e.item_price);// Cần check lại
                     list_model_original_price.Add(e.paid_price); 
+                }
+            }
+        }
+
+        public CommonOrder(TikTokOrder order)
+        {
+            ecommerceName = Common.eTikTok;
+            id = -1;
+            code = order.id;
+            shipCode = order.tracking_number;
+            status = order.status;
+            messageToSeller = order.buyer_message;
+            isExpress = false;
+            created_at = Common.GetDateFromTimestamp(order.create_time);
+            update_time = Common.GetDateFromTimestamp(order.update_time);
+            listItemId = new List<long>();
+            listModelId = new List<long>();
+            listThumbnail = new List<string>();
+            listQuantity = new List<long>();
+            listItemName = new List<string>();
+            listModelName = new List<string>();
+            listMapping = new List<List<Mapping>>();
+            list_model_discounted_price = new List<float>();
+            list_model_original_price = new List<float>();
+            foreach (TikTokOrderLineItem e in order.line_items)
+            {
+                // Gộp sản phẩm giống nhau, vì TikTok trả về nhiều dòng cho cùng 1 sản phẩm
+                long itemId = Common.ConvertStringToInt64(e.product_id);
+                long modelId = Common.ConvertStringToInt64(e.sku_id);
+                // Check xem sản phẩm đã tồn tại chưa, nếu rồi thì tăng số lượng +1
+                bool isExist = false;
+                int index = -1;
+                for (int i = 0; i < listItemId.Count; i++)
+                {
+                    if (listItemId[i] == itemId && listModelId[i] == modelId)
+                    {
+                        isExist = true;
+                        index = i;
+                        break;
+                    }
+                }
+                if (isExist)
+                {
+                    listQuantity[index] = listQuantity[index] + 1;
+                }
+                else
+                {
+                    listItemId.Add(itemId);
+                    listModelId.Add(modelId);
+                    listThumbnail.Add(e.sku_image);
+                    listQuantity.Add(1);
+
+                    listItemName.Add(e.product_name);
+                    listModelName.Add(e.sku_name);
+                    list_model_discounted_price.Add((float)Common.ConvertStringToFloat(e.sale_price));
+                    list_model_original_price.Add((float)Common.ConvertStringToFloat(e.original_price));
                 }
             }
         }

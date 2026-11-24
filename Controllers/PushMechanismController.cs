@@ -12,6 +12,9 @@ using MVCPlayWithMe.OpenPlatform.Model.LazadaApp.LazadaNotification;
 using MVCPlayWithMe.OpenPlatform.Model.LazadaApp.LazadaOrder;
 using MVCPlayWithMe.OpenPlatform.Model.ShopeeApp.ShopeeNotification;
 using MVCPlayWithMe.OpenPlatform.Model.ShopeeApp.ShopeeOrder;
+using MVCPlayWithMe.OpenPlatform.Model.TikTokApp.TikTokNotification;
+using MVCPlayWithMe.OpenPlatform.Model.TikTokApp.TikTokOrder;
+using MVCPlayWithMe.OpenPlatform.API.TikTokShopAPI;
 using MySqlConnector;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -527,6 +530,191 @@ namespace MVCPlayWithMe.Controllers
             catch (Exception ex)
             {
                 MyLogger.GetInstance().Warn("LazadaNotifications calling " + ex.ToString());
+            }
+
+            Response.StatusCode = 200;
+            return string.Empty;
+        }
+
+        /// <summary>
+        /// Xử lý thông báo thay đổi trạng thái đơn hàng TikTok Shop
+        /// Giữ chỗ trong kho khi phát sinh đơn, nên cập nhật lại tồn kho
+        /// và số lượng lên các sản phẩm khác trên các nền tảng SHOPEE, TIKI, LAZADA
+        /// </summary>
+        private async Task TikTokHandleOrderStatusPushAsync(TikTokOrderStatusPushData orderStatusPush)
+        {
+            if (orderStatusPush == null) return;
+
+            // Xuất hóa đơn tự động khi đơn hoàn thành (DELIVERED/COMPLETED)
+            if (orderStatusPush.order_status == TikTokOrderStatus.DELIVERED )
+            {
+                using (MySqlConnection conn = new MySqlConnection(MyMySql.connStr))
+                {
+                    await conn.OpenAsync();
+
+                    // Insert trạng thái đơn vào danh sách xuất hóa đơn (chỉ insert nếu chưa tồn tại)
+                    bool isNewOrder = await EInvoiceMySql.InsertOrderStatusBackgroundAsync(orderStatusPush.order_id,
+                        EECommerceType.ALL, orderStatusPush.order_status, conn);
+
+                    // Xuất hóa đơn tự động chỉ cho đơn MỚI (tránh duplicate khi sàn gửi notification trùng)
+                    if (isNewOrder)
+                    {
+                        // TODO: Implement TikTok order detail fetch and invoice generation
+                        var orderDetail = await TikTokShopOrderAPI.GetOrderDetailAsync(orderStatusPush.order_id);
+                        CommonOrder commonOrder = new CommonOrder(orderDetail);
+                        //await TikTokMySql.TikTokGetMappingOfCommonOrderConnectOutAsync(commonOrder, conn);
+                        await CommonCassoInvoiceAPI.IssueInvoiceBackground(commonOrder, conn);
+                    }
+                }
+            }
+
+            // Check status: UNPAID, AWAITING_SHIPMENT, CANCELLED đề phòng miss thông báo
+            // UNPAID: đơn chưa thanh toán - cần trừ kho dự trữ
+            // AWAITING_SHIPMENT: đơn chờ gửi hàng - đã thanh toán, chờ ship
+            // CANCELLED: đơn hủy - cần hoàn kho
+            // Các trạng thái khác không xử lý để tránh quá tải server khi có nhiều thông báo đồng thời
+            if (orderStatusPush.order_status != TikTokOrderStatus.UNPAID &&
+                orderStatusPush.order_status != TikTokOrderStatus.AWAITING_SHIPMENT &&
+                orderStatusPush.order_status != TikTokOrderStatus.CANCELLED)
+            {
+                return;
+            }
+
+            using (MySqlConnection conn = new MySqlConnection(MyMySql.connStr))
+            {
+                await conn.OpenAsync();
+
+                if (orderStatusPush.order_status == TikTokOrderStatus.CANCELLED)
+                {
+                    // Lưu vào bảng check đơn hủy nhưng đã đóng
+                    await ECommerceOrderReturnShopMySql.InsertIfPackedAsync(orderStatusPush.order_id,
+                        EECommerceType.ALL, EOrderType.NORMAL, conn);
+                }
+
+                // Lấy trạng thái cuối cùng của đơn trong DB
+                TbEcommerceOrder tbEcommerceOrderLastest = await TikiMySql.GetLastestStatusOfECommerceOrderAsync(
+                    orderStatusPush.order_id,
+                    EECommerceType.ALL, conn);
+
+                ECommerceOrderStatus oldStatus = (ECommerceOrderStatus)tbEcommerceOrderLastest.status;
+
+                // Xác định trạng thái mới
+                ECommerceOrderStatus status = ECommerceOrderStatus.BOOKED;
+                if (orderStatusPush.order_status == TikTokOrderStatus.CANCELLED)
+                {
+                    status = ECommerceOrderStatus.UNBOOKED;
+                }
+
+                // Kiểm tra xem có cần update quantity không
+                if (!TikiMySql.IsNeedUpdateQuantityOfProductInWarehouseFromOrderStatus(status, oldStatus))
+                {
+                    if (orderStatusPush.order_status == TikTokOrderStatus.CANCELLED &&
+                        oldStatus == ECommerceOrderStatus.PACKED)
+                    {
+                        // Đơn đã đóng và bị hủy - cần cập nhật lại quantity
+                        // Ngủ 10 giây để đảm bảo cập nhật sau TikTok
+                        Thread.Sleep(10000);
+
+                        MyLogger.GetInstance().Info("TikTok: Update quantity at customer cancel and order has packed - " + orderStatusPush.order_id);
+                        await ProductController.UpdateQuantityOfProductsInOrder(EECommerceType.ALL, orderStatusPush.order_id, conn);
+                    }
+                    return;
+                }
+
+                // Check xem có nhận lại event cũ không (bởi thời gian event được sàn ghi nhận)
+                if (orderStatusPush.update_time <= tbEcommerceOrderLastest.updateTime)
+                    return;
+
+                try
+                {
+                    // Lấy chi tiết đơn hàng từ TikTok Shop
+                    TikTokOrder orderDetail = await TikTokShopOrderAPI.GetOrderDetailAsync(orderStatusPush.order_id);
+
+                    if (orderDetail != null)
+                    {
+                        // TODO: Implement CommonOrder constructor for TikTokOrder
+                        // CommonOrder commonOrder = new CommonOrder(orderDetail);
+                        // await TikTokMySql.TikTokGetMappingOfCommonOrderConnectOutAsync(commonOrder, conn);
+
+                        // MySqlResultState resultState = await TikiMySql.UpdateQuantityOfProductInWarehouseFromOrderConnectOutAsync(
+                        //     commonOrder, status, orderStatusPush.update_time, oldStatus,
+                        //     EECommerceType.ALL, conn);
+
+                        // if (resultState != null && resultState.myAnything == 1)
+                        // {
+                        //     // Cập nhật số lượng sản phẩm khác trên sàn SHOPEE, TIKI, LAZADA
+                        //     await CommonProductSupporting.GetListNeedUpdateQuantityAndUpdate_CoreAsync();
+                        // }
+
+                        MyLogger.GetInstance().Info($"TikTok order status push handled: {orderStatusPush.order_id} - {orderStatusPush.order_status}");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MyLogger.GetInstance().Warn("TikTokHandleOrderStatusPushAsync exception: " + ex.ToString());
+                }
+            }
+        }
+
+        public async Task ThreadTikTokNotificationsAsync(string requestBody)
+        {
+            try
+            {
+                MyLogger.GetInstance().Info("ThreadTikTokNotifications get notification");
+                MyLogger.GetInstance().Info(requestBody);
+
+                if (string.IsNullOrEmpty(requestBody)) return;
+
+                JObject obj = JObject.Parse(requestBody);
+                int type = obj["type"] != null ? (int)obj["type"] : -1;
+                if (type == -1)
+                {
+                    MyLogger.GetInstance().Info("TikTok: cant get type from requestBody");
+                    return;
+                }
+
+                // type = 1: Order Status Change notification
+                if (type == 1)
+                {
+                    TikTokOrderStatusPushData orderStatusPush = JsonConvert.DeserializeObject<TikTokOrderStatusPushData>(obj["data"].ToString());
+                    await TikTokHandleOrderStatusPushAsync(orderStatusPush);
+                }
+                // TODO: Handle other notification types when needed
+                // type = 2: Product status change
+                // type = 3: Return/refund updates
+                // etc.
+            }
+            catch (Exception ex)
+            {
+                MyLogger.GetInstance().Warn("ThreadTikTokNotifications calling " + ex.ToString());
+            }
+        }
+
+        /// <summary>
+        /// TikTok Shop Webhook Endpoint
+        /// Nhận thông báo từ TikTok Shop về thay đổi trạng thái đơn hàng và các sự kiện khác
+        /// </summary>
+        /// <returns>200 OK response</returns>
+        /// Test với:
+        /// POST https://voibenho.com/PushMechanism/TikTokNotifications
+        /// {"type":1,"tts_notification_id":"7380066284010030890","shop_id":"7495540735365777507","timestamp":1718305585,"data":{"is_on_hold_order":true,"order_id":"576653688135258178","order_status":"UNPAID","update_time":1718305585}}
+        [HttpPost]
+        public string TikTokNotifications()
+        {
+            try
+            {
+                string requestBody;
+                using (var reader = new StreamReader(Request.InputStream))
+                {
+                    requestBody = reader.ReadToEnd();
+                }
+
+                // Đẩy công việc async vào nền, trả 200 ngay lập tức
+                Task.Run(async () => await ThreadTikTokNotificationsAsync(requestBody));
+            }
+            catch (Exception ex)
+            {
+                MyLogger.GetInstance().Warn("TikTokNotifications calling " + ex.ToString());
             }
 
             Response.StatusCode = 200;

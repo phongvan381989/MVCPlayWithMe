@@ -372,8 +372,6 @@ namespace MVCPlayWithMe.OpenPlatform.Model
                                 }
                             }
                         }
-
-                        lsCommonItem.Add(item);
                     }
                 }
             }

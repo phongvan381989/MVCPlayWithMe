@@ -22,7 +22,7 @@ namespace MVCPlayWithMe.General
         }
 
         /// <summary>
-        /// Ghi log request HTTP
+        /// Ghi log request HTTP với phân tách rõ ràng Headers, Query Parameters, Body
         /// </summary>
         /// <param name="client"></param>
         /// <param name="request"></param>
@@ -32,36 +32,164 @@ namespace MVCPlayWithMe.General
         {
             string mess = string.Empty;
             StringBuilder sb = new StringBuilder();
-            if (client != null)
+
+            sb.AppendLine("========== HTTP REQUEST ==========");
+
+            // URL
+            if (client != null && request != null)
             {
-                sb.Append(client.BuildUri(request).ToString());
-                sb.Append('\n');
+                sb.Append("URL: ");
+                sb.AppendLine(client.BuildUri(request).ToString());
             }
 
             if (request != null)
             {
-                sb.Append("Method: " + request.Method);
-                sb.Append('\n');
+                // Method
+                sb.Append("Method: ");
+                sb.AppendLine(request.Method.ToString());
+                sb.AppendLine();
 
-                foreach (Parameter e in request.Parameters)
+                // Group parameters by type
+                var headers = request.Parameters.Where(p => p.Type == ParameterType.HttpHeader).ToList();
+                var queryParams = request.Parameters.Where(p => p.Type == ParameterType.QueryString).ToList();
+                var urlSegments = request.Parameters.Where(p => p.Type == ParameterType.UrlSegment).ToList();
+                var bodyParams = request.Parameters.Where(p => p.Type == ParameterType.RequestBody).ToList();
+                var getOrPostParams = request.Parameters.Where(p => p.Type == ParameterType.GetOrPost).ToList();
+                var cookieParams = request.Parameters.Where(p => p.Type == ParameterType.Cookie).ToList();
+
+                // Headers
+                if (headers.Any())
                 {
-                    sb.Append(e.ToString());
-                    sb.Append('\n');
+                    sb.AppendLine("=== Headers ===");
+                    foreach (var param in headers)
+                    {
+                        sb.Append("  ");
+                        sb.Append(param.Name);
+                        sb.Append(": ");
+                        sb.AppendLine(param.Value?.ToString() ?? "null");
+                    }
+                    sb.AppendLine();
                 }
-                sb.Append('\n');
+
+                // Query Parameters (from URL)
+                if (queryParams.Any())
+                {
+                    sb.AppendLine("=== Query Parameters ===");
+                    foreach (var param in queryParams)
+                    {
+                        sb.Append("  ");
+                        sb.Append(param.Name);
+                        sb.Append(": ");
+                        sb.AppendLine(param.Value?.ToString() ?? "null");
+                    }
+                    sb.AppendLine();
+                }
+
+                // URL Segments
+                if (urlSegments.Any())
+                {
+                    sb.AppendLine("=== URL Segments ===");
+                    foreach (var param in urlSegments)
+                    {
+                        sb.Append("  {");
+                        sb.Append(param.Name);
+                        sb.Append("}: ");
+                        sb.AppendLine(param.Value?.ToString() ?? "null");
+                    }
+                    sb.AppendLine();
+                }
+
+                // Request Body
+                if (bodyParams.Any())
+                {
+                    sb.AppendLine("=== Request Body ===");
+                    foreach (var param in bodyParams)
+                    {
+                        sb.AppendLine(param.Value?.ToString() ?? "null");
+                    }
+                    sb.AppendLine();
+                }
+
+                // Form Data (GetOrPost)
+                if (getOrPostParams.Any())
+                {
+                    sb.AppendLine("=== Form Data ===");
+                    foreach (var param in getOrPostParams)
+                    {
+                        sb.Append("  ");
+                        sb.Append(param.Name);
+                        sb.Append(": ");
+                        sb.AppendLine(param.Value?.ToString() ?? "null");
+                    }
+                    sb.AppendLine();
+                }
+
+                // Cookies
+                if (cookieParams.Any())
+                {
+                    sb.AppendLine("=== Cookies ===");
+                    foreach (var param in cookieParams)
+                    {
+                        sb.Append("  ");
+                        sb.Append(param.Name);
+                        sb.Append(": ");
+                        sb.AppendLine(param.Value?.ToString() ?? "null");
+                    }
+                    sb.AppendLine();
+                }
             }
 
+            // Response
             if (response != null)
             {
-                sb.Append(response.StatusCode.ToString());
-                sb.Append('\n');
-                sb.Append(response.Content);
-                sb.Append('\n');
-                sb.Append("ErrorException: " + response.ErrorException);
-                sb.Append('\n');
-                sb.Append("ErrorMessage: " + response.ErrorMessage);
-                sb.Append('\n');
+                sb.AppendLine("========== HTTP RESPONSE ==========");
+                sb.Append("Status: ");
+                sb.Append((int)response.StatusCode);
+                sb.Append(" ");
+                sb.AppendLine(response.StatusCode.ToString());
+                sb.AppendLine();
+
+                // Response Headers
+                if (response.Headers != null && response.Headers.Any())
+                {
+                    sb.AppendLine("=== Response Headers ===");
+                    foreach (var header in response.Headers)
+                    {
+                        sb.Append("  ");
+                        sb.Append(header.Name);
+                        sb.Append(": ");
+                        sb.AppendLine(header.Value?.ToString() ?? "null");
+                    }
+                    sb.AppendLine();
+                }
+
+                // Response Body
+                if (!string.IsNullOrEmpty(response.Content))
+                {
+                    sb.AppendLine("=== Response Body ===");
+                    sb.AppendLine(response.Content);
+                    sb.AppendLine();
+                }
+
+                // Errors
+                if (response.ErrorException != null || !string.IsNullOrEmpty(response.ErrorMessage))
+                {
+                    sb.AppendLine("=== Errors ===");
+                    if (response.ErrorException != null)
+                    {
+                        sb.Append("  ErrorException: ");
+                        sb.AppendLine(response.ErrorException.ToString());
+                    }
+                    if (!string.IsNullOrEmpty(response.ErrorMessage))
+                    {
+                        sb.Append("  ErrorMessage: ");
+                        sb.AppendLine(response.ErrorMessage);
+                    }
+                    sb.AppendLine();
+                }
             }
+
+            sb.AppendLine("========================================");
 
             mess = sb.ToString();
 

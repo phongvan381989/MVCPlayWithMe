@@ -1,7 +1,6 @@
 ﻿let listItem = []; // Danh sách tất cả common item của 1 sàn TMDT
 let listItemAfterFilter = []; // Danh sách common item sau khi lọc
 let sizePage = 50; // số lượng common Item trên mỗi page hiển thị.
-let currentFunction = -1; // Chức năng hiện tại vừa thực hiện 0: Lọc Sản Phẩm, 1: Lấy Sản Phẩm Mới Đăng 1 Tháng Gần Đây
 
 InitializeSomething();
 function InitializeSomething() {
@@ -123,7 +122,10 @@ function ShowPageListItemFilter(page) {
     container.innerHTML = "";
     let length = listItemAfterFilter.length;
     for (let i = (page - 1) * sizePage; i < length && i < page * sizePage; i++) {
+
         let item = listItemAfterFilter[i];
+        // console.log("item: " + JSON.stringify(item));
+
         // Tạo div chứa 1 item
         let itemDiv = document.createElement("div");
         itemDiv.className = "one-item-container";
@@ -333,6 +335,7 @@ function FilterGroup() {
 function FilterCoreAndShow() {
     // Lọc
     listItemAfterFilter = listItem;
+    console.log("listItemAfterFilter: " + JSON.stringify(listItemAfterFilter));
     FilterGroup();
 
     ShowPaging();
@@ -344,7 +347,7 @@ function FilterCoreAndShow() {
 // Từ tham số lọc
 async function Filter() {
     // Lấy tất cả sản phẩm của sàn, mất thời gian
-    if (listItem.length == 0 || currentFunction != 0) {
+    if (listItem.length == 0) {
         listItem = [];
         ShowCircleLoader();
         let responseDB = await GetProductAll(GetECommerceType());
@@ -355,7 +358,6 @@ async function Filter() {
     }
 
     FilterCoreAndShow();
-    currentFunction = 0;
 }
 
 async function GetNewItemOneMonth() {
@@ -374,10 +376,10 @@ async function GetNewItemOneMonth() {
     else {
         listItem = [];
     }
+    console.log("listItem.length: " + listItem.length);
     RemoveCircleLoader();
 
     FilterCoreAndShow();
-    currentFunction = 1;
 }
 
 function GoProductEcomercePageItem() {

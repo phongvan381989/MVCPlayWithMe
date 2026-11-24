@@ -1465,9 +1465,7 @@ namespace MVCPlayWithMe.Controllers
             var html = new StringBuilder();
 
             // Kiểm tra xem có phải combo/bộ không (bỏ kích thước, trọng lượng, số trang)
-            bool isComboOrSet = !string.IsNullOrWhiteSpace(sanPham.ShortName) &&
-                (sanPham.ShortName.IndexOf("combo", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                 sanPham.ShortName.IndexOf("bộ", StringComparison.OrdinalIgnoreCase) >= 0);
+            bool isComboOrSet = Common.IsComboOrSet(sanPham.ShortName);
 
             // Helper: Thêm 1 spec row
             void AddSpecRow(string label, string value, string url = null)

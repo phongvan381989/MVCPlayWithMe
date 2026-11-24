@@ -4,10 +4,12 @@ using MVCPlayWithMe.OpenPlatform.API.TikiAPI.Product;
 using MVCPlayWithMe.OpenPlatform.Model.LazadaApp.LazadaProduct;
 using MVCPlayWithMe.OpenPlatform.Model.ShopeeApp.ShopeeProduct;
 using MVCPlayWithMe.OpenPlatform.Model.TikiApp.Product;
+using MVCPlayWithMe.OpenPlatform.Model.TikTokApp.TikTokProduct;
 using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using static MVCPlayWithMe.General.Common;
 
@@ -27,8 +29,12 @@ namespace MVCPlayWithMe.OpenPlatform.Model
         /// Unique product ID
         /// Shopee: Nếu sản phẩm không có phân loại, đây là id sản phẩm, modelId = -1, nếu có phân loại thì modelId != -1
         /// Tiki: Đây là id sản phẩm, modelId = -1
+        /// TikTok: Snowflake ID có thể > Number.MAX_SAFE_INTEGER, serialize thành string để tránh precision loss
         /// </summary>
+        [JsonConverter(typeof(LongToStringConverter))]
         public long itemId { get; set; }
+
+        public string itemIdStr { get; set; }
 
         // Item id tương ứng trong tbShopeeItem
         public int dbItemId { get; set; }
@@ -402,7 +408,6 @@ namespace MVCPlayWithMe.OpenPlatform.Model
                     imageSrc = pro.images[0];
                 }
 
-                // Lấy url ảnh, video của item shopee phục vụ sinh item trên voibenho
                 imageSrcList = new List<string>();
                 foreach (var s in pro.images)
                 {
@@ -499,6 +504,168 @@ namespace MVCPlayWithMe.OpenPlatform.Model
             commonModel.imageSrc = imageSrc;
 
             models.Add(commonModel);
+        }
+
+        /// <summary>
+        /// Constructor from TikTok Shop Product Detail
+        /// </summary>
+        /// <param name="pro">TikTok Shop product detail object</param>
+        public CommonItem(TikTokProductDetail pro)
+        {
+            try
+            {
+                eType = Common.eTikTok;
+                models = new List<CommonModel>();
+
+                // Parse product ID (TikTok uses string ID)
+                if (!string.IsNullOrEmpty(pro.id))
+                    itemId = long.Parse(pro.id);
+
+                name = pro.title;
+                item_status = pro.status;
+
+                // Product is active if status is ACTIVATE
+                bActive = (pro.status == TikTokProductStatus.ACTIVATE);
+
+                // Luôn có models dù sản phẩm không có phân loại. Khi đó sales_attributes có length = 0
+                has_model = true;
+
+                // Get main image from product images
+                if (pro.main_images != null &&
+                    pro.main_images[0].thumb_urls != null &&
+                    pro.main_images[0].thumb_urls.Count > 0)
+                {
+                    imageSrc = pro.main_images[0].thumb_urls[0];
+                }
+
+                // Get video URL if exists
+                if (pro.video != null && !string.IsNullOrEmpty(pro.video.url))
+                {
+                    videoSrc = pro.video.url;
+                }
+
+                // Get product description
+                detail = pro.description;
+
+                //// Get first SKU's seller_sku as main SKU
+                //if (pro.skus != null && pro.skus.Count > 0)
+                //{
+                //    sku = pro.skus[0].seller_sku;
+                //    originalSku = pro.skus[0].seller_sku;
+                //}
+
+                // Create CommonModel for each SKU
+                if (pro.skus != null && pro.skus.Count > 0)
+                {
+                    foreach (var tikTokSku in pro.skus)
+                    {
+                        CommonModel commonModel = TikTokGetCommonModelFromSku(tikTokSku, pro.title);
+                        models.Add(commonModel);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MyLogger.GetInstance().Error($"CommonItem from TikTokProductDetail crashed: {ex}");
+                MyLogger.GetInstance().Error(JsonConvert.SerializeObject(pro));
+            }
+        }
+
+        /// <summary>
+        /// Convert TikTok SKU Detail to CommonModel
+        /// </summary>
+        private CommonModel TikTokGetCommonModelFromSku(TikTokProductSkuDetail sku, string itemName)
+        {
+            CommonModel commonModel = new CommonModel();
+
+            try
+            {
+                // Parse SKU ID
+                if (!string.IsNullOrEmpty(sku.id))
+                {
+                    // If only 1 SKU, use -1 as modelId (no variant)
+                    if (has_model)
+                        commonModel.modelId = long.Parse(sku.id);
+                    else
+                        commonModel.modelId = -1;
+                }
+                else
+                {
+                    commonModel.modelId = -1;
+                }
+
+                // Set name from sales_attributes if has variants
+                if (has_model)
+                {
+                    // Build name from sales attributes (e.g., "Red--Large")
+                    if (sku.sales_attributes != null && sku.sales_attributes.Count > 0)
+                    {
+                        var attributeNames = sku.sales_attributes
+                            .Where(attr => !string.IsNullOrEmpty(attr.value_name))
+                            .Select(attr => attr.value_name);
+                        commonModel.name = string.Join("--", attributeNames);
+                    }
+                }
+                else
+                {
+                    // Single SKU: name same as item name (don't set)
+                    commonModel.name = null;
+                }
+
+                // Parse price (TikTok stores price as decimal string, convert to int cents)
+                if (sku.price != null && !string.IsNullOrEmpty(sku.price.sale_price))
+                {
+                    commonModel.price = Common.ConvertStringToInt32(sku.price.sale_price);
+                }
+
+                // TikTok doesn't have market_price/original_price in SKU, use same as sale_price
+                commonModel.market_price = commonModel.price;
+
+                // Calculate total quantity from all warehouses
+                if (sku.inventory != null && sku.inventory.Count > 0)
+                {
+                    commonModel.quantity_sellable = sku.inventory.Sum(inv => inv.quantity);
+                }
+                else
+                {
+                    commonModel.quantity_sellable = 0;
+                }
+
+                // Use SKU image from sales_attributes if available, otherwise use item's main image
+                if (sku.sales_attributes != null && sku.sales_attributes.Count > 0)
+                {
+                    // Find first attribute with sku_img (usually color attribute)
+                    var attrWithImage = sku.sales_attributes.FirstOrDefault(attr => attr.sku_img != null);
+                    if (attrWithImage != null &&
+                        attrWithImage.sku_img != null &&
+                        attrWithImage.sku_img.thumb_urls != null &&
+                        attrWithImage.sku_img.thumb_urls.Count > 0)
+                    {
+                        commonModel.imageSrc = attrWithImage.sku_img.thumb_urls[0];
+                    }
+                    else
+                    {
+                        commonModel.imageSrc = imageSrc;
+                    }
+                }
+                else
+                {
+                    commonModel.imageSrc = imageSrc;
+                }
+
+                // Active status same as item
+                commonModel.bActive = bActive;
+
+                // Store seller SKU
+                commonModel.sellerSku = sku.seller_sku;
+            }
+            catch (Exception ex)
+            {
+                MyLogger.GetInstance().Error($"TikTokGetCommonModelFromSku crashed: {ex}");
+                MyLogger.GetInstance().Error(JsonConvert.SerializeObject(sku));
+            }
+
+            return commonModel;
         }
 
         // Nếu Id và Supper Id bằng nhau, đây là sản phẩm cha chung ảo

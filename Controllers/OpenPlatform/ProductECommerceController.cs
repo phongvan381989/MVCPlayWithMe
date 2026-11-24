@@ -10,6 +10,7 @@ using MVCPlayWithMe.OpenPlatform.API.TikiAPI;
 using MVCPlayWithMe.OpenPlatform.API.TikiAPI.Event;
 using MVCPlayWithMe.OpenPlatform.API.TikiAPI.Order;
 using MVCPlayWithMe.OpenPlatform.API.TikiAPI.Product;
+using MVCPlayWithMe.OpenPlatform.API.TikTokShopAPI;
 using MVCPlayWithMe.OpenPlatform.Model;
 using MVCPlayWithMe.OpenPlatform.Model.LazadaApp.LazadaOrder;
 using MVCPlayWithMe.OpenPlatform.Model.LazadaApp.LazadaProduct;
@@ -17,6 +18,8 @@ using MVCPlayWithMe.OpenPlatform.Model.ShopeeApp.ShopeeOrder;
 using MVCPlayWithMe.OpenPlatform.Model.ShopeeApp.ShopeeProduct;
 using MVCPlayWithMe.OpenPlatform.Model.TikiApp.Order;
 using MVCPlayWithMe.OpenPlatform.Model.TikiApp.Product;
+using MVCPlayWithMe.OpenPlatform.Model.TikTokApp;
+using MVCPlayWithMe.OpenPlatform.Model.TikTokApp.TikTokProduct;
 using MySqlConnector;
 using Newtonsoft.Json;
 using System;
@@ -79,6 +82,10 @@ namespace MVCPlayWithMe.Controllers.OpenPlatform
             {
                 lsCommonItem = await LazadaGetProductAll();
             }
+            else if(eType == Common.eTikTok)
+            {
+                lsCommonItem = await TikTokGetProductAll();
+            }
             return JsonConvert.SerializeObject(lsCommonItem);
         }
 
@@ -103,6 +110,10 @@ namespace MVCPlayWithMe.Controllers.OpenPlatform
             else if(eType == Common.eLazada)
             {
                 lsCommonItem = await LazadaGetNewItemOneMonth();
+            }
+            else if(eType == Common.eTikTok)
+            {
+                lsCommonItem = await TikTokGetNewItemOneMonth();
             }
 
             return JsonConvert.SerializeObject(lsCommonItem);
@@ -146,6 +157,14 @@ namespace MVCPlayWithMe.Controllers.OpenPlatform
                     if (lid != Int64.MinValue)
                     {
                         commonItem = await LazadaGetItemFromIdConnectOut(lid, conn);
+                    }
+                }
+                else if (eType == Common.eTikTok)
+                {
+                    long lid = Common.ConvertStringToInt64(id);
+                    if (lid != Int64.MinValue)
+                    {
+                        commonItem = await TikTokGetItemFromIdConnectOut(lid, conn);
                     }
                 }
             }
@@ -217,6 +236,83 @@ namespace MVCPlayWithMe.Controllers.OpenPlatform
                 MyLogger.GetInstance().Warn(ex.ToString());
             }
             return lsCommonItem;
+        }
+
+        async Task<List<CommonItem>> TikTokGetCommonItemsFromTikTokProductDetails(List<TikTokProductDetail> productDetails)
+        {
+            List<CommonItem> lsCommonItem = new List<CommonItem>();
+
+            try
+            {
+                using (MySqlConnection conn = new MySqlConnection(MyMySql.connStr))
+                {
+                    await conn.OpenAsync();
+                    // Không tồn tại trong DB ta insert
+                    foreach (var pro in productDetails)
+                    {
+                        CommonItem item = new CommonItem(pro);
+                        lsCommonItem.Add(item);
+                        await TikTokMySql.TikTokInsertIfDontExistConnectOutAsync(item, conn);
+                    }
+
+                    await TikTokMySql.TikTokGetListCommonItemFromListItemConnectOutAsync(lsCommonItem, conn);
+                }
+            }
+            catch (Exception ex)
+            {
+                MyLogger.GetInstance().Warn(ex.ToString());
+            }
+            return lsCommonItem;
+        }
+
+        async Task<List<CommonItem>> TikTokGetProductAll()
+        {
+            List<CommonItem> lsCommonItem = new List<CommonItem>();
+
+            // Lấy toàn bộ sản phẩm TikTok mất thời gian
+            List<TikTokProductDetail> products = await TikTokShopProductAPI.GetProductDetailsAllAsync();
+            lsCommonItem =  await TikTokGetCommonItemsFromTikTokProductDetails(products);
+
+            return lsCommonItem;
+        }
+
+        async Task<List<CommonItem>> TikTokGetNewItemOneMonth()
+        {
+            List<CommonItem> lsCommonItem = new List<CommonItem>();
+
+            // Lấy danh sách sản phẩm TikTok trong 1 tháng gần đây
+            List<TikTokProductDetail> products =
+                await TikTokShopProductAPI.GetProductDetailsByCreateTimeAsync(TikTokProductTimeRange.ThirtyDays);
+
+            //var tiktokProduct = await TikTokShopProductAPI.GetProductDetailAsync("1738501953134363680");
+            //List<TikTokProductDetail> products = new List<TikTokProductDetail> { tiktokProduct };
+
+            lsCommonItem = await TikTokGetCommonItemsFromTikTokProductDetails(products);
+
+            return lsCommonItem;
+        }
+
+        private async Task<CommonItem> TikTokGetItemFromIdConnectOut(long id, MySqlConnection conn)
+        {
+            TikTokProductDetail pro = await TikTokShopProductAPI.GetProductDetailAsync(id.ToString());
+            if (pro == null)
+            {
+                return null;
+            }
+
+            CommonItem item = new CommonItem(pro);
+            try
+            {
+                // Không tồn tại trong DB ta insert
+                await TikTokMySql.TikTokInsertIfDontExistConnectOutAsync(item, conn);
+
+                await TikTokMySql.TikTokGetItemFromIdConnectOutAsync(id, item, conn);
+            }
+            catch (Exception ex)
+            {
+                MyLogger.GetInstance().Warn(ex.ToString());
+            }
+            return item;
         }
 
         async Task<List<CommonItem>> ShopeeGetNewItemOneMonthAsync()
@@ -395,6 +491,10 @@ namespace MVCPlayWithMe.Controllers.OpenPlatform
             {
                 result = await LazadaMySql.LazadaUpdateMappingAsync(ls);
             }
+            else if (eType == Common.eTikTok)
+            {
+                result = await TikTokMySql.TikTokUpdateMappingAsync(ls);
+            }
 
             return result;
         }
@@ -500,6 +600,10 @@ namespace MVCPlayWithMe.Controllers.OpenPlatform
                 else if (eType == Common.eLazada)
                 {
                     ls = await LazadaMySql.LazadaGetItemOnDBAsync(conn);
+                }
+                else if (eType == Common.eTikTok)
+                {
+                    ls = await TikTokMySql.TikTokGetItemOnDBAsync(conn);
                 }
             }
             return JsonConvert.SerializeObject(ls);

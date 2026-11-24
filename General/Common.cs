@@ -1380,6 +1380,29 @@ namespace MVCPlayWithMe.General
             return rs;
         }
 
+        public static float ConvertStringToFloat(string str)
+        {
+            if (string.IsNullOrEmpty(str))
+            {
+                return float.MinValue;
+            }
+
+            float rs;
+
+            try
+            {
+                rs = float.Parse(str);
+            }
+            catch (Exception ex)
+            {
+                MyLogger.GetInstance().Warn(str);
+                MyLogger.GetInstance().Warn(ex.ToString());
+                rs = float.MinValue;
+            }
+
+            return rs;
+        }
+
         /// <summary>
         /// Giá trị num trong kiểu int, nhưng đang được lưu kiểu long, ta convert sang string rồi convert sang int
         /// </summary>
@@ -3108,9 +3131,9 @@ namespace MVCPlayWithMe.General
             // Escape các ký tự đặc biệt trong Regex
             string escaped = Regex.Escape(charactersToRemove);
 
-            // Pattern: [+*] → xóa tất cả ký tự + và *
+            // Pattern: [+*] → thay tất cả ký tự + và * bằng " "
             string pattern = "[" + escaped + "]";
-            string result = Regex.Replace(input, pattern, "");
+            string result = Regex.Replace(input, pattern, " ");
 
             // Thay nhiều khoảng trắng liên tiếp = 1 khoảng trắng
             result = Regex.Replace(result, @"\s+", " ").Trim();
@@ -3156,6 +3179,15 @@ namespace MVCPlayWithMe.General
 
             // 6. Min khác Max → "X-Y tuổi"
             return $"{minYears}-{maxYears} tuổi";
+        }
+
+        // Kiểm tra sản phẩm có phải combo/bộ không từ tên
+        public static bool IsComboOrSet(string name)
+        {
+            bool isComboOrSet = !string.IsNullOrWhiteSpace(name) &&
+                (name.IndexOf("combo", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 name.IndexOf("bộ", StringComparison.OrdinalIgnoreCase) >= 0);
+            return isComboOrSet;
         }
     }
 }

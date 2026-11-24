@@ -349,6 +349,7 @@
     <Compile Include="General\Common.cs" />
     <Compile Include="General\Cookie.cs" />
     <Compile Include="General\CookieResultState.cs" />
+    <Compile Include="General\LongToStringConverter.cs" />
     <Compile Include="General\MyLogger.cs" />
     <Compile Include="General\MyMySql.cs" />
     <Compile Include="General\MySqlResultState.cs" />
@@ -444,6 +445,8 @@
     <Compile Include="OpenPlatform\API\TikiAPI\Product\TikiCreateProduct.cs" />
     <Compile Include="OpenPlatform\API\TikTokShopAPI\TikTokAuthAPI.cs" />
     <Compile Include="OpenPlatform\API\TikTokShopAPI\TikTokShopOrderAPI.cs" />
+    <Compile Include="OpenPlatform\API\TikTokShopAPI\TikTokShopProductAPI.cs" />
+    <Compile Include="OpenPlatform\API\TikTokShopAPI\TikTokShopRequestHelper.cs" />
     <Compile Include="OpenPlatform\API\TikTokShopAPI\TikTokSigningExample.cs" />
     <Compile Include="OpenPlatform\API\TikTokShopAPI\TikTokSigningHelper.cs" />
     <Compile Include="OpenPlatform\CommonOpenPlatform.cs" />
@@ -682,14 +685,22 @@
     <Compile Include="OpenPlatform\Model\TikTokApp\TikTokAuth\TikTokAuthMySql.cs" />
     <Compile Include="OpenPlatform\Model\TikTokApp\TikTokAuth\TikTokAuthorizedShop.cs" />
     <Compile Include="OpenPlatform\Model\TikTokApp\TikTokCommonResponse.cs" />
+    <Compile Include="OpenPlatform\Model\TikTokApp\TikTokMySql.cs" />
+    <Compile Include="OpenPlatform\Model\TikTokApp\TikTokNotification\TikTokNotification.cs" />
     <Compile Include="OpenPlatform\Model\TikTokApp\TikTokOrder\TikTokOrder.cs" />
+    <Compile Include="OpenPlatform\Model\TikTokApp\TikTokOrder\TikTokOrderDetailResponse.cs" />
     <Compile Include="OpenPlatform\Model\TikTokApp\TikTokOrder\TikTokOrderFilters.cs" />
     <Compile Include="OpenPlatform\Model\TikTokApp\TikTokOrder\TikTokOrderLineItem.cs" />
     <Compile Include="OpenPlatform\Model\TikTokApp\TikTokOrder\TikTokOrderListResponse.cs" />
     <Compile Include="OpenPlatform\Model\TikTokApp\TikTokOrder\TikTokOrderPackage.cs" />
     <Compile Include="OpenPlatform\Model\TikTokApp\TikTokOrder\TikTokOrderPayment.cs" />
+    <Compile Include="OpenPlatform\Model\TikTokApp\TikTokOrder\TikTokOrderPriceDetailsResponse.cs" />
     <Compile Include="OpenPlatform\Model\TikTokApp\TikTokOrder\TikTokOrderStatus.cs" />
     <Compile Include="OpenPlatform\Model\TikTokApp\TikTokOrder\TikTokRecipientAddress.cs" />
+    <Compile Include="OpenPlatform\Model\TikTokApp\TikTokProduct\TikTokProduct.cs" />
+    <Compile Include="OpenPlatform\Model\TikTokApp\TikTokProduct\TikTokProductDetailResponse.cs" />
+    <Compile Include="OpenPlatform\Model\TikTokApp\TikTokProduct\TikTokProductSearchResponse.cs" />
+    <Compile Include="OpenPlatform\Model\TikTokApp\TikTokProduct\TikTokProductStatus.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>

@@ -440,6 +440,11 @@ namespace MVCPlayWithMe.Controllers.ProductSupporting
                     await LazadaMySql.InserttbLazadaMediaSpaceAsync(id, 0, 0, images, conn);
                 }
             }
+            else
+            {
+                result.State = EMySqlResultState.INVALID;
+                result.Message = "Chưa hỗ trợ tạo sản phẩm trên " + eType;
+            }
 
             return result;
         }
@@ -492,6 +497,12 @@ namespace MVCPlayWithMe.Controllers.ProductSupporting
                         {
                             resultTemp = await LazadaProductSupporting.LazadaCreateProductFromProductIdInWarehouse(productId,
                             null, true, conn);
+                        }
+                        else
+                        {
+                            result.State = EMySqlResultState.INVALID;
+                            result.Message = "Chưa hỗ trợ tạo sản phẩm trên " + eType;
+                            break;
                         }
 
                         if (resultTemp.State != EMySqlResultState.OK && resultUp == null)

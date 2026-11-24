@@ -9,6 +9,7 @@ namespace MVCPlayWithMe.OpenPlatform.Model
         SHOPEE_MODEL,
         LAZADA_ITEM,
         LAZADA_MODEL,
+        TIKTOK,
         NONE
     }
 

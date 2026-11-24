@@ -1,4 +1,6 @@
-﻿using MVCPlayWithMe.Models;
+﻿using MVCPlayWithMe.General;
+using MVCPlayWithMe.Models;
+using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,6 +14,7 @@ namespace MVCPlayWithMe.OpenPlatform.Model
         /// Shopee: Không có phân loại mặc định -1, nếu có phân loại là id sản phẩm trên shop TMDT
         /// Tiki: giá trị mặc định là -1
         /// </summary>
+        [JsonConverter(typeof(LongToStringConverter))]
         public long modelId { get; set; }
 
         // model id tương ứng trong tbShopeeModelId
