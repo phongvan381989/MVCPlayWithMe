@@ -762,9 +762,10 @@ namespace MVCPlayWithMe.Controllers.ProductSupporting
                     p.SetSrcImageVideo();
                     if (p.imageSrc.Count > 0)
                     {
-                        //variant.image = Common.httpsVoiBeNho + p.imageSrc[0]; // TEMPORARY
+                        // Cập nhật ảnh chính xác sau
                         variant.image = Common.httpsVoiBeNho + product.imageSrc[0];
-                        // Cập nhật ảnh sau
+
+                        //variant.image = Common.httpsVoiBeNho + p.imageSrc[0];
                         //for (int i = 1; i < p.imageSrc.Count; i++)
                         //{
                         //    variant.images.Add(Common.httpsVoiBeNho + p.imageSrc[i]);

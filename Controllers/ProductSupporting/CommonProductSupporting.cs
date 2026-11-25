@@ -106,6 +106,24 @@ namespace MVCPlayWithMe.Controllers.ProductSupporting
                         }
                     }
                 }
+                else if (commonItem.eType == Common.eTikTok)
+                {
+                    foreach (var model in commonItem.models)
+                    {
+                        if (!string.IsNullOrEmpty(model.whyUpdateFail))
+                        {
+                            foreach (var mapping in model.mapping)
+                            {
+                                if (listProductIdChanged.Contains(mapping.product.id) &&
+                                    !listProductIdUpdateFail.Contains(mapping.product.id))
+                                {
+                                    listProductIdUpdateFail.Add(mapping.product.id);
+                                }
+                            }
+                            break;
+                        }
+                    }
+                }
             }
             return listProductIdUpdateFail;
         }
@@ -249,6 +267,16 @@ namespace MVCPlayWithMe.Controllers.ProductSupporting
                         List<CommonItem> lazadaList = await LazadaProductSupporting.LazadaGetListNeedUpdateQuantityAndUpdateAsync(conn);
                         await CommonProductSupporting.UpdateZeroStatusOfNeedUpdateQuantityConnectOutAsync(EECommerceType.LAZADA, lazadaProductIdList, lazadaList, conn);
                         ls.AddRange(lazadaList);
+                    }
+
+                    List<int> tikTokProductIdList =
+                        await ProductMySql.GetListProductOfNeedUpdateQuantityConnectOutAsync(conn, EECommerceType.TIKTOK);
+
+                    if (tikTokProductIdList.Count > 0)
+                    {
+                        List<CommonItem> tikTokList = await TikTokProductSupporting.TikTokGetListNeedUpdateQuantityAndUpdateAsync(conn);
+                        await CommonProductSupporting.UpdateZeroStatusOfNeedUpdateQuantityConnectOutAsync(EECommerceType.TIKTOK, tikTokProductIdList, tikTokList, conn);
+                        ls.AddRange(tikTokList);
                     }
 
                     // Cập nhật số lượng cho voibenho

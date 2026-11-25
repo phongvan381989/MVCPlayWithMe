@@ -178,6 +178,9 @@ namespace MVCPlayWithMe.OpenPlatform.Model
                     Boolean existTemp = false;
                     foreach (var id in lsTupleTMDTShopeeModelOnDb)
                     {
+                        if(id.Item1 == -1) // Không có model nào trên db, không cần xóa
+                            continue;
+
                         existTemp = false;
                         foreach (var m in item.models)
                         {
@@ -218,7 +221,8 @@ namespace MVCPlayWithMe.OpenPlatform.Model
                         existTemp = false;
                         foreach (var id in lsTupleTMDTShopeeModelOnDb)
                         {
-                            if (id.Item2 == m.modelId)
+                            if (id.Item1 != -1 && // Không có model nào trên db, không cần xóa
+                                id.Item2 == m.modelId)
                             {
                                 existTemp = true;
                                 break;

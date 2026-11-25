@@ -287,13 +287,15 @@ function ShowListCommonItem(list, table, disableUpdateButton) {
             img.height = thumbnailHeight;
             img.width = thumbnailWidth;
             img.className = "go-to-detail-item";
-            img.title = "Xem sản phẩm trên sàn thương mại";
-            img.itemUrl = GetTMDTItemUrlFromCommonItem(item);
-            img.onclick = function () {
-                // Lấy id
-                let id = Number(this.parentElement.parentElement.children[0].innerHTML);
-                window.open(this.itemUrl);
-            };
+            img.title = "Xem sản phẩm trên sàn thương mại. Không hỗ trợ TikTok";
+            if (item.eType != eTikTok) {
+                img.itemUrl = GetTMDTItemUrlFromCommonItem(item);
+                img.onclick = function () {
+                    // Lấy id
+                    let id = Number(this.parentElement.parentElement.children[0].innerHTML);
+                    window.open(this.itemUrl);
+                };
+            }
             cell3.append(img);
 
             // Tên sàn

@@ -94,6 +94,10 @@ namespace MVCPlayWithMe.Controllers.OpenPlatform
                     {
                         await LazadaProductSupporting.LazadaUpdatePriceAll(conn);
                     }
+                    else if(eType == Common.eTikTok)
+                    {
+                        await TikTokProductSupporting.TikTokUpdatePriceAll(conn);
+                    }
                     else
                     {
                         result.State = EMySqlResultState.PENDING;
@@ -130,7 +134,7 @@ namespace MVCPlayWithMe.Controllers.OpenPlatform
         /// <summary>
         /// Cập nhật tồn kho toàn bộ sản phẩm lên sàn
         /// </summary>
-        /// <param name="eType">ALL, TIKI, SHOPEE, LAZADA, PLAYWITHME</param>
+        /// <param name="eType">ALL, TIKI, SHOPEE, LAZADA, PLAYWITHME, TIKTOK</param>
         [HttpPost]
         public async Task<string> UpdateAllStock(string eType)
         {
@@ -141,8 +145,29 @@ namespace MVCPlayWithMe.Controllers.OpenPlatform
 
             // TODO: User sẽ implement logic
             MySqlResultState result = new MySqlResultState();
+            using (MySqlConnection conn = new MySqlConnection(MyMySql.connStr))
+            {
+                try
+                {
+                    await conn.OpenAsync();
+                    if (eType == Common.eTikTok)
+                    {
+                        await TikTokProductSupporting.TikTokUpdateQuantityAll(conn);
+                    }
+                    else
+                    {
+                        result.State = EMySqlResultState.PENDING;
+                        result.Message = "Chưa implement logic cho sàn này";
 
-            return JsonConvert.SerializeObject(result);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Common.SetResultException(ex, result);
+                }
+
+                return JsonConvert.SerializeObject(result);
+            }
         }
     }
 }

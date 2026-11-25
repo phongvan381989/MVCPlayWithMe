@@ -20,6 +20,7 @@ using MVCPlayWithMe.OpenPlatform.Model.ShopeeApp.ShopeeNotification;
 using MVCPlayWithMe.OpenPlatform.Model.ShopeeApp.ShopeeOrder;
 using MVCPlayWithMe.OpenPlatform.Model.ShopeeApp.ShopeeProduct;
 using MVCPlayWithMe.OpenPlatform.Model.TikiApp.Product;
+using MVCPlayWithMe.OpenPlatform.Model.TikTokApp;
 using MySqlConnector;
 using Newtonsoft.Json;
 using System;
@@ -1710,10 +1711,12 @@ namespace MVCPlayWithMe.Controllers
                 List<CommonItem> tikiList = await TikiMySql.TikiGetListMappingOfProductAsync(id, conn);
                 List<CommonItem> lazadaList = await LazadaMySql.LazadaGetListMappingOfProductAsync(id, conn);
                 List<CommonItem> vbnList = await SanPhamMySql.GetListMappingOfProductAsync(id, conn);
+                List<CommonItem> tiktokList = await TikTokMySql.TikTokGetListMappingOfProductAsync(id, conn);
                 ls.AddRange(tikiList);
                 ls.AddRange(shopeeList);
                 ls.AddRange(lazadaList);
                 ls.AddRange(vbnList);
+                ls.AddRange(tiktokList);
             }
             catch (Exception ex)
             {
@@ -1817,12 +1820,11 @@ namespace MVCPlayWithMe.Controllers
             }
             else if (eECommerceType == EECommerceType.LAZADA)
             {
-                List<CommonItem> lazadaList = new List<CommonItem>();
-                foreach (CommonItem commonItem in listCommonItem)
-                {
-                    lazadaList.Add(commonItem);
-                }
-                await LazadaProductSupporting.LazadaUpdateQuantity_CoreAsync(lazadaList);
+                await LazadaProductSupporting.LazadaUpdateQuantity_CoreAsync(listCommonItem);
+            }
+            else if (eECommerceType == EECommerceType.TIKTOK)
+            {
+                await TikTokProductSupporting.TikTokUpdateQuantity(listCommonItem);
             }
             else if(eECommerceType == EECommerceType.PLAY_WITH_ME)
             {
@@ -1844,7 +1846,6 @@ namespace MVCPlayWithMe.Controllers
                     await UpdateQuantityToTMDTFromListCommonItemConnectOutAsync(eECommerceType, listCommonItem, conn);
 
                     // Cập nhật lên sàn ok, ta cập nhật trạng thái status = 0 ở tbNeedUpdateQuantity
-
                     await CommonProductSupporting.UpdateZeroStatusOfNeedUpdateQuantityConnectOutAsync(eECommerceType, productIdList, listCommonItem, conn);
                 }
             }
@@ -1902,6 +1903,7 @@ namespace MVCPlayWithMe.Controllers
             List<CommonItem> tikiList = new List<CommonItem>();
             List<CommonItem> lazadaList = new List<CommonItem>();
             List<CommonItem> vbnList = new List<CommonItem>();
+            List<CommonItem> tiktokList = new List<CommonItem>();
             foreach (CommonItem commonItem in ls)
             {
                 if (commonItem.eType == Common.eTiki)
@@ -1920,12 +1922,17 @@ namespace MVCPlayWithMe.Controllers
                 {
                     vbnList.Add(commonItem);
                 }
+                else if (commonItem.eType == Common.eTikTok)
+                {
+                    tiktokList.Add(commonItem);
+                }
             }
 
             await UpdateQuantityToTMDT_DbFromListCommonItemAsync(EECommerceType.TIKI, tikiList, listProductId);
             await UpdateQuantityToTMDT_DbFromListCommonItemAsync(EECommerceType.SHOPEE, shopeeList, listProductId);
             await UpdateQuantityToTMDT_DbFromListCommonItemAsync(EECommerceType.LAZADA, lazadaList, listProductId);
             await UpdateQuantityToTMDT_DbFromListCommonItemAsync(EECommerceType.PLAY_WITH_ME, vbnList, listProductId);
+            await UpdateQuantityToTMDT_DbFromListCommonItemAsync(EECommerceType.TIKTOK, tiktokList, listProductId);
         }
 
         //Update tồn kho lên sàn, web theo id sản phẩm hoặc combo
@@ -1960,6 +1967,7 @@ namespace MVCPlayWithMe.Controllers
             {
                 MyLogger.GetInstance().Warn(ex.ToString());
             }
+
             if (ls != null && ls.Count > 0)
             {
                 List<int> listProductId = new List<int>();

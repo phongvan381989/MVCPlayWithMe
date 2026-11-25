@@ -337,6 +337,7 @@
     <Compile Include="Controllers\ProductSupporting\LazadaProductSupporting.cs" />
     <Compile Include="Controllers\ProductSupporting\ShopeeProductSupporting.cs" />
     <Compile Include="Controllers\ProductSupporting\TikiProductSupporting.cs" />
+    <Compile Include="Controllers\ProductSupporting\TikTokProductSupporting.cs" />
     <Compile Include="Controllers\ProductSupporting\VBNProductSupporting.cs" />
     <Compile Include="Controllers\PushMechanismController.cs" />
     <Compile Include="Controllers\HomeController.cs" />
@@ -701,6 +702,10 @@
     <Compile Include="OpenPlatform\Model\TikTokApp\TikTokProduct\TikTokProductDetailResponse.cs" />
     <Compile Include="OpenPlatform\Model\TikTokApp\TikTokProduct\TikTokProductSearchResponse.cs" />
     <Compile Include="OpenPlatform\Model\TikTokApp\TikTokProduct\TikTokProductStatus.cs" />
+    <Compile Include="OpenPlatform\Model\TikTokApp\TikTokProduct\TikTokUpdateInventoryRequest.cs" />
+    <Compile Include="OpenPlatform\Model\TikTokApp\TikTokProduct\TikTokUpdateInventoryResponse.cs" />
+    <Compile Include="OpenPlatform\Model\TikTokApp\TikTokProduct\TikTokUpdatePriceRequest.cs" />
+    <Compile Include="OpenPlatform\Model\TikTokApp\TikTokProduct\TikTokUpdatePriceResponse.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>

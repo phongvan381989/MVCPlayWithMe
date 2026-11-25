@@ -2766,6 +2766,10 @@ namespace MVCPlayWithMe.Models.ProductModel
             {
                 eName = "PWM";
             }
+            else if (eECommerceType == EECommerceType.TIKTOK)
+            {
+                eName = "TikTok";
+            }
 
             return eName;
         }

@@ -6,6 +6,7 @@ using MVCPlayWithMe.OpenPlatform.API.TikiAPI;
 using MVCPlayWithMe.OpenPlatform.API.TikiAPI.Product;
 using MVCPlayWithMe.OpenPlatform.Model;
 using MVCPlayWithMe.OpenPlatform.Model.TikiApp.Product;
+using MVCPlayWithMe.OpenPlatform.Model.TikTokApp;
 using MySqlConnector;
 using Newtonsoft.Json;
 using System;
@@ -211,10 +212,12 @@ namespace MVCPlayWithMe.Controllers
                 List<CommonItem> shopeeList = await ShopeeMySql.ShopeeGetListMappingOfComboAsync(id, conn);
                 List<CommonItem> lazadaList = await LazadaMySql.LazadaGetListMappingOfComboAsync(id, conn);
                 List<CommonItem> vbnList = await SanPhamMySql.GetListMappingOfComboAsync(id, conn);
+                List<CommonItem> tiktokList = await TikTokMySql.TikTokGetListMappingOfComboAsync(id, conn);
                 ls.AddRange(tikiList);
                 ls.AddRange(shopeeList);
                 ls.AddRange(lazadaList);
                 ls.AddRange(vbnList);
+                ls.AddRange(tiktokList);
             }
             catch (Exception ex)
             {

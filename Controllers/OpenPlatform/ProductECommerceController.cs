@@ -1614,12 +1614,7 @@ namespace MVCPlayWithMe.Controllers.OpenPlatform
             }
 
             MySqlResultState result = new MySqlResultState();
-            if (eType != Common.eLazada)
-            {
-                result.State = EMySqlResultState.INVALID;
-                result.Message = "Hiện tại chức năng chỉ có với sàn " + eType;
-            }
-            else
+            if (eType == Common.eLazada)
             {
                 try
                 {
@@ -1639,8 +1634,35 @@ namespace MVCPlayWithMe.Controllers.OpenPlatform
                     Common.SetResultException(ex, result);
                 }
             }
+            if (eType == Common.eTikTok)
+            {
+                try
+                {
+                    using (MySqlConnection conn = new MySqlConnection(MyMySql.connStr))
+                    {
+                        await conn.OpenAsync();
+                        CommonItem item = await TikTokGetItemFromIdConnectOut(id, conn);
+                        List<CommonItem> ls = new List<CommonItem>();
 
-            return JsonConvert.SerializeObject(result);
+                        ls.Add(item);
+                        await TikTokProductSupporting.TikTokUpdatePrice(ls, conn);
+
+                        await TikTokProductSupporting.TikTokUpdateQuantity(ls);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Common.SetResultException(ex, result);
+                }
+            }
+            else
+            {
+                result.State = EMySqlResultState.INVALID;
+                result.Message = "Hiện tại chức năng chưa có với sàn " + eType;
+            }
+
+
+                return JsonConvert.SerializeObject(result);
         }
 
         #region Quản lý đơn hoàn trả

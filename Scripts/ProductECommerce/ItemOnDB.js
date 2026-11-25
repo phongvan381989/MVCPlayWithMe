@@ -192,13 +192,15 @@ function ShowListCommonItemOnDB(list, table) {
             // Tên model
             cell4.innerHTML = model.name;
             cell4.className = "go-to-detail-item";
-            cell4.title = "Xem sản phẩm trên sàn thương mại";
-            cell4.itemUrl = GetTMDTItemUrlFromCommonItem(item);
-            cell4.onclick = function () {
-                // Lấy id
-                let id = Number(this.parentElement.parentElement.children[0].innerHTML);
-                window.open(this.itemUrl);
-            };
+            cell4.title = "Xem sản phẩm trên sàn thương mại. Không hỗ trợ TikTok";
+            if (item.eType != eTikTok) {
+                cell4.itemUrl = GetTMDTItemUrlFromCommonItem(item);
+                cell4.onclick = function () {
+                    // Lấy id
+                    let id = Number(this.parentElement.parentElement.children[0].innerHTML);
+                    window.open(this.itemUrl);
+                };
+            }
 
             if (j == 0) {
                 // Trạng thái

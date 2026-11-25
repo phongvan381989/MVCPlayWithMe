@@ -1850,8 +1850,9 @@ async function UpdateEEcommerceMapping() {
 }
 
 async function UpdateQuantityPrice_SpecialPrice() {
-    if (GetEEcommerceTypeFromUrl() != eLazada) {
-        CreateMustClickOkModal("Không hỗ trợ ngoài sàn " + eLazada, null);
+    if (GetEEcommerceTypeFromUrl() != eLazada &&
+        GetEEcommerceTypeFromUrl() != eTikTok) {
+        CreateMustClickOkModal("Không hỗ trợ ngoài sàn " + eLazada + ", " + eTikTok, null);
         return;
     }
     const searchParams = new URLSearchParams();

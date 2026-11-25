@@ -698,5 +698,424 @@ namespace MVCPlayWithMe.OpenPlatform.API.TikTokShopAPI
             var basicProducts = await SearchAllProductsAsync();
             return await GetProductDetailsFromProductsAsync(basicProducts);
         }
+
+        /// <summary>
+        /// Update the price of multiple SKUs belonging to a product
+        /// API: POST /product/202309/products/{product_id}/prices/update
+        ///
+        /// Requirements:
+        /// - Product must be in ACTIVATE status
+        /// - Product must NOT be included in any ongoing promotions
+        /// - All SKU IDs must belong to the same product
+        /// </summary>
+        /// <param name="productId">TikTok Shop product ID</param>
+        /// <param name="request">Update price request containing SKU price information</param>
+        /// <returns>Update price response (data field is always empty on success)</returns>
+        public static async Task<TikTokUpdatePriceResponse> UpdatePriceAsync(
+            string productId,
+            TikTokUpdatePriceRequest request)
+        {
+            try
+            {
+                // Validate inputs
+                if (string.IsNullOrEmpty(productId))
+                {
+                    MyLogger.GetInstance().Error("Product ID is required");
+                    return null;
+                }
+
+                if (request == null || request.skus == null || request.skus.Count == 0)
+                {
+                    MyLogger.GetInstance().Error("Request must contain at least one SKU");
+                    return null;
+                }
+
+                MyLogger.GetInstance().Info($"TikTok UpdatePrice - ProductID: {productId}, SKU count: {request.skus.Count}");
+
+                // Check and refresh token if needed
+                bool isTokenValid = await TikTokAuthAPI.CheckAndRefreshTokenIfNeededAsync();
+                if (!isTokenValid)
+                {
+                    MyLogger.GetInstance().Error("TikTok auth not found or refresh failed");
+                    return null;
+                }
+
+                // Build API path
+                string path = $"/product/202309/products/{productId}/prices/update";
+                string requestBody = JsonConvert.SerializeObject(request, Common.jsonSerializersettings);
+                // Build request with helper (auto-adds: Content-Type, x-tts-access-token, app_key, timestamp, shop_cipher, sign)
+                var (restRequest, url) = TikTokShopRequestHelper.BuildRequest(
+                    path: path,
+                    method: Method.POST,
+                    additionalQueryParams: null,
+                    requestBody: requestBody
+                );
+
+                // Execute request
+                IRestResponse response = Common.client.Execute(restRequest);
+                MyLogger.InfoRestLog(Common.client, restRequest, response);
+
+                if (!response.IsSuccessful)
+                {
+                    MyLogger.GetInstance().Error($"TikTok UpdatePrice failed: {response.StatusCode} - {response.Content}");
+                    return null;
+                }
+
+                // Parse response
+                JsonSerializerSettings settings = new JsonSerializerSettings
+                {
+                    NullValueHandling = NullValueHandling.Ignore,
+                    MissingMemberHandling = MissingMemberHandling.Ignore
+                };
+
+                TikTokUpdatePriceResponse updatePriceResponse =
+                    JsonConvert.DeserializeObject<TikTokUpdatePriceResponse>(response.Content, settings);
+
+                if (updatePriceResponse == null || !updatePriceResponse.IsSuccess())
+                {
+                    MyLogger.GetInstance().Error($"TikTok UpdatePrice failed: {updatePriceResponse?.message ?? "null response"}");
+                    return updatePriceResponse; // Return response even if failed, so caller can see error message
+                }
+
+                MyLogger.GetInstance().Info($"TikTok UpdatePrice successful - ProductID: {productId}");
+                return updatePriceResponse;
+            }
+            catch (Exception ex)
+            {
+                MyLogger.GetInstance().Error($"TikTok UpdatePrice exception: {ex}");
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Update price for a single SKU
+        /// Convenience method for updating one SKU's price
+        /// </summary>
+        /// <param name="productId">TikTok Shop product ID</param>
+        /// <param name="skuId">SKU ID to update</param>
+        /// <param name="amount">New price amount (string format, e.g., "19.99")</param>
+        /// <param name="currency">Currency code (USD, VND, etc.)</param>
+        /// <param name="salePrice">Sale price for global sellers (optional, required for JP/US using China warehouses)</param>
+        /// <returns>Update price response</returns>
+        public static async Task<TikTokUpdatePriceResponse> UpdateSkuPriceAsync(
+            string productId,
+            string skuId,
+            string amount,
+            string currency = "VND",
+            string salePrice = null)
+        {
+            var request = new TikTokUpdatePriceRequest
+            {
+                skus = new List<TikTokUpdatePriceSku>
+                {
+                    new TikTokUpdatePriceSku
+                    {
+                        id = skuId,
+                        price = new TikTokUpdateSkuPrice
+                        {
+                            amount = amount,
+                            currency = currency,
+                            sale_price = salePrice
+                        }
+                    }
+                }
+            };
+
+            return await UpdatePriceAsync(productId, request);
+        }
+
+        /// <summary>
+        /// Update prices for multiple SKUs of the same product
+        /// Convenience method for batch price updates
+        /// </summary>
+        /// <param name="productId">TikTok Shop product ID</param>
+        /// <param name="skuPrices">Dictionary mapping SKU ID to (amount, currency, salePrice)</param>
+        /// <returns>Update price response</returns>
+        public static async Task<TikTokUpdatePriceResponse> UpdateMultipleSkuPricesAsync(
+            string productId,
+            Dictionary<string, (string amount, string currency, string salePrice)> skuPrices)
+        {
+            if (skuPrices == null || skuPrices.Count == 0)
+            {
+                MyLogger.GetInstance().Error("SKU prices dictionary is required");
+                return null;
+            }
+
+            var request = new TikTokUpdatePriceRequest();
+
+            foreach (var kvp in skuPrices)
+            {
+                request.skus.Add(new TikTokUpdatePriceSku
+                {
+                    id = kvp.Key,
+                    price = new TikTokUpdateSkuPrice
+                    {
+                        amount = kvp.Value.amount,
+                        currency = kvp.Value.currency,
+                        sale_price = kvp.Value.salePrice
+                    }
+                });
+            }
+
+            return await UpdatePriceAsync(productId, request);
+        }
+
+        #region Update Inventory
+
+        /// <summary>
+        /// Update the inventory quantity of SKUs belonging to a product
+        /// API: POST /product/202309/products/{product_id}/inventory/update
+        ///
+        /// Requirements:
+        /// - Product must NOT be in FREEZE or DELETED status
+        /// - Must include ALL warehouse IDs assigned to each SKU
+        /// - All SKU IDs must belong to the same product
+        /// </summary>
+        /// <param name="productId">TikTok Shop product ID</param>
+        /// <param name="request">Update inventory request containing SKU inventory information</param>
+        /// <returns>Update inventory response with error details if any</returns>
+        public static async Task<TikTokUpdateInventoryResponse> UpdateInventoryAsync(
+            string productId,
+            TikTokUpdateInventoryRequest request)
+        {
+            try
+            {
+                // Validate inputs
+                if (string.IsNullOrEmpty(productId))
+                {
+                    MyLogger.GetInstance().Error("Product ID is required");
+                    return null;
+                }
+
+                if (request == null || request.skus == null || request.skus.Count == 0)
+                {
+                    MyLogger.GetInstance().Error("Request must contain at least one SKU");
+                    return null;
+                }
+
+                MyLogger.GetInstance().Info($"TikTok UpdateInventory - ProductID: {productId}, SKU count: {request.skus.Count}");
+
+                // Check and refresh token if needed
+                bool isTokenValid = await TikTokAuthAPI.CheckAndRefreshTokenIfNeededAsync();
+                if (!isTokenValid)
+                {
+                    MyLogger.GetInstance().Error("TikTok auth not found or refresh failed");
+                    return null;
+                }
+
+                // Build API path
+                string path = $"/product/202309/products/{productId}/inventory/update";
+
+                string requestBody = JsonConvert.SerializeObject(request, Common.jsonSerializersettings);
+                // Build request with helper (auto-adds: Content-Type, x-tts-access-token, app_key, timestamp, shop_cipher, sign)
+                var (restRequest, url) = TikTokShopRequestHelper.BuildRequest(
+                    path: path,
+                    method: Method.POST,
+                    additionalQueryParams: null,
+                    requestBody: requestBody
+                );
+
+                // Execute request
+                IRestResponse response = Common.client.Execute(restRequest);
+                MyLogger.InfoRestLog(Common.client, restRequest, response);
+
+                if (!response.IsSuccessful)
+                {
+                    MyLogger.GetInstance().Error($"TikTok UpdateInventory failed: {response.StatusCode} - {response.Content}");
+                    return null;
+                }
+
+                // Parse response
+                TikTokUpdateInventoryResponse updateInventoryResponse =
+                    JsonConvert.DeserializeObject<TikTokUpdateInventoryResponse>(response.Content, Common.jsonSerializersettings);
+
+                if (updateInventoryResponse == null)
+                {
+                    MyLogger.GetInstance().Error("TikTok UpdateInventory failed: null response");
+                    return null;
+                }
+
+                if (!updateInventoryResponse.IsSuccess())
+                {
+                    MyLogger.GetInstance().Error($"TikTok UpdateInventory failed: {updateInventoryResponse.message}");
+
+                    // Log detailed error information
+                    if (updateInventoryResponse.HasErrors())
+                    {
+                        foreach (var error in updateInventoryResponse.data.errors)
+                        {
+                            MyLogger.GetInstance().Error($"  Error {error.code}: {error.message}");
+                            if (error.detail != null)
+                            {
+                                MyLogger.GetInstance().Error($"    SKU ID: {error.detail.sku_id}");
+                                if (error.detail.extra_errors != null)
+                                {
+                                    foreach (var extraError in error.detail.extra_errors)
+                                    {
+                                        MyLogger.GetInstance().Error($"      Warehouse {extraError.warehouse_id}: {extraError.code} - {extraError.message}");
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    return updateInventoryResponse; // Return response even if failed, so caller can see error details
+                }
+
+                MyLogger.GetInstance().Info($"TikTok UpdateInventory successful - ProductID: {productId}");
+                return updateInventoryResponse;
+            }
+            catch (Exception ex)
+            {
+                MyLogger.GetInstance().Error($"TikTok UpdateInventory exception: {ex}");
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Update inventory for a single SKU (simple overload)
+        /// Only updates quantity, ignores backorder and handling time
+        /// Use this for basic inventory sync - just update stock quantity
+        /// </summary>
+        /// <param name="productId">TikTok Shop product ID</param>
+        /// <param name="skuId">SKU ID to update</param>
+        /// <param name="quantity">In-stock quantity (1-99999)</param>
+        /// <returns>Update inventory response</returns>
+        public static async Task<TikTokUpdateInventoryResponse> UpdateSkuInventoryAsync(
+            string productId,
+            string skuId,
+            int quantity)
+        {
+            return await UpdateSkuInventoryAsync(productId, skuId, quantity, null, null, null);
+        }
+
+        /// <summary>
+        /// Update inventory for a single SKU with one warehouse (full version)
+        /// Convenience method for inventory updates with backorder and handling time
+        /// </summary>
+        /// <param name="productId">TikTok Shop product ID</param>
+        /// <param name="skuId">SKU ID to update</param>
+        /// <param name="quantity">In-stock quantity (1-99999)</param>
+        /// <param name="warehouseId">Warehouse ID (optional if product has only 1 warehouse, default: null)</param>
+        /// <param name="backorderQuantity">Backorder quantity (optional, default: null = không update)</param>
+        /// <param name="handlingTime">Handling time for backorder in working days (optional, default: null = không update)</param>
+        /// <returns>Update inventory response</returns>
+        public static async Task<TikTokUpdateInventoryResponse> UpdateSkuInventoryAsync(
+            string productId,
+            string skuId,
+            int quantity,
+            string warehouseId = null,
+            int? backorderQuantity = null,
+            int? handlingTime = null)
+        {
+            var request = new TikTokUpdateInventoryRequest
+            {
+                skus = new List<TikTokUpdateInventorySku>
+                {
+                    new TikTokUpdateInventorySku
+                    {
+                        id = skuId,
+                        inventory = new List<TikTokUpdateInventoryWarehouse>
+                        {
+                            new TikTokUpdateInventoryWarehouse
+                            {
+                                warehouse_id = warehouseId,
+                                quantity = quantity,
+                                backorder_quantity = backorderQuantity,
+                                handling_time = handlingTime
+                            }
+                        }
+                    }
+                }
+            };
+
+            return await UpdateInventoryAsync(productId, request);
+        }
+
+        /// <summary>
+        /// Update inventory for multiple SKUs at once (simple overload)
+        /// Only updates quantities, ignores warehouse ID, backorder and handling time
+        /// Use this for basic batch inventory sync - just update stock quantities
+        /// </summary>
+        /// <param name="productId">TikTok Shop product ID</param>
+        /// <param name="skuQuantities">Dictionary mapping SKU ID to quantity</param>
+        /// <returns>Update inventory response</returns>
+        public static async Task<TikTokUpdateInventoryResponse> UpdateMultipleSkuInventoriesAsync(
+            string productId,
+            Dictionary<string, int> skuQuantities)
+        {
+            if (skuQuantities == null || skuQuantities.Count == 0)
+            {
+                MyLogger.GetInstance().Error("SKU quantities dictionary is required");
+                return null;
+            }
+
+            var request = new TikTokUpdateInventoryRequest();
+
+            foreach (var kvp in skuQuantities)
+            {
+                request.skus.Add(new TikTokUpdateInventorySku
+                {
+                    id = kvp.Key,
+                    inventory = new List<TikTokUpdateInventoryWarehouse>
+                    {
+                        new TikTokUpdateInventoryWarehouse
+                        {
+                            warehouse_id = null,  // Null = default warehouse
+                            quantity = kvp.Value,
+                            backorder_quantity = null,  // Không update backorder
+                            handling_time = null  // Không update handling time
+                        }
+                    }
+                });
+            }
+
+            return await UpdateInventoryAsync(productId, request);
+        }
+
+        /// <summary>
+        /// Update inventory for multiple SKUs at once (full version)
+        /// Convenience method for batch inventory updates with warehouse details
+        /// </summary>
+        /// <param name="productId">TikTok Shop product ID</param>
+        /// <param name="skuInventories">Dictionary mapping SKU ID to list of warehouse inventories (warehouseId, quantity, backorderQuantity, handlingTime)</param>
+        /// <returns>Update inventory response</returns>
+        public static async Task<TikTokUpdateInventoryResponse> UpdateMultipleSkuInventoriesAsync(
+            string productId,
+            Dictionary<string, List<(string warehouseId, int quantity, int? backorderQuantity, int? handlingTime)>> skuInventories)
+        {
+            if (skuInventories == null || skuInventories.Count == 0)
+            {
+                MyLogger.GetInstance().Error("SKU inventories dictionary is required");
+                return null;
+            }
+
+            var request = new TikTokUpdateInventoryRequest();
+
+            foreach (var kvp in skuInventories)
+            {
+                var sku = new TikTokUpdateInventorySku
+                {
+                    id = kvp.Key
+                };
+
+                foreach (var warehouse in kvp.Value)
+                {
+                    sku.inventory.Add(new TikTokUpdateInventoryWarehouse
+                    {
+                        warehouse_id = warehouse.warehouseId,
+                        quantity = warehouse.quantity,
+                        backorder_quantity = warehouse.backorderQuantity,
+                        handling_time = warehouse.handlingTime
+                    });
+                }
+
+                request.skus.Add(sku);
+            }
+
+            return await UpdateInventoryAsync(productId, request);
+        }
+
+        #endregion
     }
 }
