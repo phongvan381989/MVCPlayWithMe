@@ -1781,7 +1781,7 @@ namespace MVCPlayWithMe.Controllers
                 MyLogger.GetInstance().Info("TikTok Shop testing get orders for last 7 days");
 
                 // Get all orders from last 7 days
-                var allOrders = await TikTokShopOrderAPI.GetAllOrdersAsync(
+                var allOrders = await TikTokShopOrderAPI.TikTokGetAllOrdersAsync(
                     timeRange: TikTokOrderTimeRange.SevenDays,
                     orderStatus: null  // Tất cả trạng thái
                 );

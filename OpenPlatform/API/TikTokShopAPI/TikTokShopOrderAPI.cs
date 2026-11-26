@@ -38,7 +38,7 @@ namespace MVCPlayWithMe.OpenPlatform.API.TikTokShopAPI
         /// <param name="buyerUserId">Filter by buyer user ID</param>
         /// <param name="warehouseIds">Filter by warehouse IDs (max 100)</param>
         /// <returns>Order list response</returns>
-        public static async Task<TikTokOrderListResponse> GetOrderListAsync_OnePage(
+        public static async Task<TikTokOrderListResponse> TikTokGetOrderListAsync_OnePage(
             int pageSize = 20,
             string pageToken = null,
             string sortField = null,
@@ -164,7 +164,7 @@ namespace MVCPlayWithMe.OpenPlatform.API.TikTokShopAPI
         /// </param>
         /// <param name="maxPages">Maximum pages to fetch (default 100, safety limit)</param>
         /// <returns>List of all orders matching criteria</returns>
-        public static async Task<List<TikTokOrder>> GetAllOrdersAsync(
+        public static async Task<List<TikTokOrder>> TikTokGetAllOrdersAsync(
             TikTokOrderTimeRange timeRange = TikTokOrderTimeRange.SevenDays,
             string orderStatus = null,
             int maxPages = 100)
@@ -190,7 +190,7 @@ namespace MVCPlayWithMe.OpenPlatform.API.TikTokShopAPI
                     pageCount++;
                     MyLogger.GetInstance().Info($"Fetching page {pageCount}, pageToken: {pageToken ?? "null"}");
 
-                    var response = await GetOrderListAsync_OnePage(
+                    var response = await TikTokGetOrderListAsync_OnePage(
                         pageSize: 100,
                         pageToken: pageToken,
                         sortField: TikTokOrderSortField.CREATE_TIME,
@@ -262,7 +262,7 @@ namespace MVCPlayWithMe.OpenPlatform.API.TikTokShopAPI
         /// <param name="orderStatus">Order status filter (null = all)</param>
         /// <param name="maxPages">Maximum pages to fetch (default 100)</param>
         /// <returns>List of all orders matching criteria</returns>
-        public static async Task<List<TikTokOrder>> GetAllOrdersAsync(
+        public static async Task<List<TikTokOrder>> TikTokGetAllOrdersAsync(
             int daysBack,
             string orderStatus = null,
             int maxPages = 100)
@@ -285,7 +285,7 @@ namespace MVCPlayWithMe.OpenPlatform.API.TikTokShopAPI
                     break;
             }
 
-            return await GetAllOrdersAsync(timeRange, orderStatus, maxPages);
+            return await TikTokGetAllOrdersAsync(timeRange, orderStatus, maxPages);
         }
 
         /// <summary>
@@ -296,7 +296,7 @@ namespace MVCPlayWithMe.OpenPlatform.API.TikTokShopAPI
         /// <param name="orderId">TikTok Shop order ID</param>
         /// <param name="shopCipher">Shop cipher (optional, defaults to tikTokAuth.ShopCipher)</param>
         /// <returns>Order price details response</returns>
-        public static async Task<TikTokOrderPriceDetailsResponse> GetOrderPriceDetailsAsync(
+        public static async Task<TikTokOrderPriceDetailsResponse> TikTokGetOrderPriceDetailsAsync(
             string orderId)
         {
             try
@@ -358,10 +358,11 @@ namespace MVCPlayWithMe.OpenPlatform.API.TikTokShopAPI
         /// Get detailed order information for specific orders
         /// API: GET /order/202507/orders
         /// Returns detailed information including order status, shipping addresses, payment details, price and tax info, and package information
+        /// NOTE: Đang dùng chung class TikTokOrder với hàm lấy danh sách đơn hàng.
         /// </summary>
         /// <param name="orderIds">List of TikTok Shop order IDs (max 50)</param>
         /// <returns>Order detail response with full order information</returns>
-        public static async Task<TikTokOrderDetailResponse> GetOrderDetailAsync(List<string> orderIds)
+        public static async Task<TikTokOrderDetailResponse> TikTokGetOrderDetailListAsync(List<string> orderIds)
         {
             try
             {
@@ -435,7 +436,7 @@ namespace MVCPlayWithMe.OpenPlatform.API.TikTokShopAPI
         /// </summary>
         /// <param name="orderId">TikTok Shop order ID</param>
         /// <returns>Order detail response with full order information</returns>
-        public static async Task<TikTokOrder> GetOrderDetailAsync(string orderId)
+        public static async Task<TikTokOrder> TikTokGetOrderDetailAsync(string orderId)
         {
             if (string.IsNullOrEmpty(orderId))
             {
@@ -443,7 +444,7 @@ namespace MVCPlayWithMe.OpenPlatform.API.TikTokShopAPI
                 return null;
             }
 
-            var orderDetails = await GetOrderDetailAsync(new List<string> { orderId });
+            var orderDetails = await TikTokGetOrderDetailListAsync(new List<string> { orderId });
             if(orderDetails != null && orderDetails.data.orders != null && orderDetails.data.orders.Count > 0)
             {
                 return orderDetails.data.orders[0];
@@ -451,5 +452,41 @@ namespace MVCPlayWithMe.OpenPlatform.API.TikTokShopAPI
             return null;
         }
 
+        // NOTE: API lấy danh sách order đã đủ thông tin
+        public static async Task<List<TikTokOrder>> TikTokGetOrdersStatusCanceledAsync(TikTokOrderTimeRange timeRange)
+        {
+            return await TikTokGetAllOrdersAsync(timeRange, TikTokOrderStatus.CANCELLED);
+        }
+
+        // NOTE: API lấy danh sách order đã đủ thông tin
+        public static async Task<List<TikTokOrder>> TikTokGetOrdersStatusReadyToShipAsync(TikTokOrderTimeRange timeRange)
+        {
+            List<TikTokOrder> orders = new List<TikTokOrder>();
+            List<TikTokOrder> ordersTemp = await TikTokGetAllOrdersAsync(timeRange, TikTokOrderStatus.UNPAID);
+            if (ordersTemp != null)
+            {
+                orders.AddRange(ordersTemp);
+            }
+
+            ordersTemp = await TikTokGetAllOrdersAsync(timeRange, TikTokOrderStatus.ON_HOLD);
+            if (ordersTemp != null)
+            {
+                orders.AddRange(ordersTemp);
+            }
+
+            ordersTemp = await TikTokGetAllOrdersAsync(timeRange, TikTokOrderStatus.AWAITING_SHIPMENT);
+            if (ordersTemp != null)
+            {
+                orders.AddRange(ordersTemp);
+            }
+
+            return orders;
+        }
+
+        // NOTE: API lấy danh sách order đã đủ thông tin
+        public static async Task<List<TikTokOrder>> TikTokGetOrdersStatusAllAsync(TikTokOrderTimeRange timeRange)
+        {
+            return await TikTokGetAllOrdersAsync(timeRange, null);
+        }
     }
 }

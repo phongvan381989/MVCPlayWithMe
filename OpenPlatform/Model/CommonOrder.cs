@@ -9,6 +9,7 @@ using MVCPlayWithMe.OpenPlatform.Model.TikTokApp.TikTokOrder;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Serialization;
 using System.Web;
 
 namespace MVCPlayWithMe.OpenPlatform.Model
@@ -74,7 +75,9 @@ namespace MVCPlayWithMe.OpenPlatform.Model
         /// Shopee trả về model id = 0 nếu item không có model
         /// Tiki set mặc định model id = -1
         /// </summary>
+        [JsonConverter(typeof(LongListToStringListConverter))]
         public List<long> listItemId { get; set; }
+        [JsonConverter(typeof(LongListToStringListConverter))]
         public List<long> listModelId { get; set; }
 
         // Tiki có thông tin super id

@@ -361,6 +361,35 @@ namespace MVCPlayWithMe.Models.Order
                         }
                     }
                 }
+                else if (order.ecommerceName == Common.eTikTok)
+                {
+                    {
+                        using (MySqlCommand cmd = new MySqlCommand(
+                            "UPDATE tb_tiktok_item SET Status=0 WHERE Status<>0 AND TMDTItemId=@inTMDTItemId", conn))
+                        {
+                            cmd.CommandType = CommandType.Text;
+                            cmd.Parameters.AddWithValue("@inTMDTItemId", 0L);
+                            foreach (var id in order.listItemId)
+                            {
+                                cmd.Parameters[0].Value = id;
+                                await cmd.ExecuteNonQueryAsync();
+                            }
+                        }
+                    }
+                    {
+                        using (MySqlCommand cmd = new MySqlCommand(
+                            "UPDATE tb_tiktok_model SET Status=0 WHERE Status<>0 AND TMDTModelId=@inTMDTModelId", conn))
+                        {
+                            cmd.CommandType = CommandType.Text;
+                            cmd.Parameters.AddWithValue("@inTMDTModelId", 0L);
+                            foreach (var id in order.listModelId)
+                            {
+                                cmd.Parameters[0].Value = id;
+                                await cmd.ExecuteNonQueryAsync();
+                            }
+                        }
+                    }
+                }
             }
             catch (Exception ex)
             {

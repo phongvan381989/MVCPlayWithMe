@@ -96,6 +96,7 @@ async function GetListOrder() {
 
     // Hiển thị danh sách đơn hàng
     listOrder = JSON.parse(responseDB.responseText);
+    console.log("listOrder: " + JSON.stringify(listOrder)); // Temporary add
 
     ECommerceTypeChange();
 }
@@ -214,7 +215,7 @@ async function OrderDetailFromServer() {
 
     // Phải chọn 1 sàn thương mại điện tử
     let ecomerce = GetECommerceType();
-    if (ecomerce != eTiki && ecomerce != eShopee && ecomerce != eLazada) {
+    if (ecomerce != eTiki && ecomerce != eShopee && ecomerce != eLazada && ecomerce != eTikTok) {
         CreateMustClickOkModal("Chọn cụ thể 1 sàn thương mại điện tử.", null)
         return;
     }
@@ -251,6 +252,8 @@ async function OrderDetailFromServer() {
 
     // Hiển thị danh sách đơn hàng. Danh sách sẽ chỉ gồm 1 đơn hàng
     let listOrderFromSN = JSON.parse(responseDB.responseText);
+
+    console.log("listOrderFromSN: " + JSON.stringify(listOrderFromSN)); // Temporary add
 
     // Không filter
     //document.getElementById("all-order").checked = true;
@@ -746,12 +749,12 @@ async function ShowOneOrderOnModal(order) {
             img.width = thumbnailWidth;
             img.title = "Click để cập nhật liên kết"
             img.onclick = function () {
-                if (order.ecommerceName == eTiki || order.ecommerceName == eShopee || order.ecommerceName == eLazada) {
-                    let url = "Item?eType=" + order.ecommerceName + "&id=" + order.listItemId[i].toString()
+                if (order.ecommerceName == ePlayWithMe) {
+                    let url = "/SanPham/UpdateDelete?id=" + order.listItemId[i].toString()
                     window.open(url);
                 }
-                else if (order.ecommerceName == ePlayWithMe) {
-                    let url = "/SanPham/UpdateDelete?id=" + order.listItemId[i].toString()
+                else {
+                    let url = "Item?eType=" + order.ecommerceName + "&id=" + order.listItemId[i].toString()
                     window.open(url);
                 }
             }
@@ -958,7 +961,7 @@ async function ShowOneOrderOnModal(order) {
 
     // Đơn đã hủy trên sàn hoặc đã được đóng ta disable Đủ Sản Phẩm
     if (order.orderStatusInWarehouse == bookedOrderStatusInWarehouse ||
-        isEmptyOrSpaces(order.orderStatusInWarehouse)) { // Vì push message xịt, nên chưa có thông tin
+        order.orderStatusInWarehouse == dontexistOrderStatusInWarehouse) { // Vì push message xịt, nên chưa có thông tin
         document.getElementsByClassName("btn-enough-product")[0].disabled = false;
     }
     else {
@@ -1032,6 +1035,8 @@ async function RefreshOrder() {
     }
 
     const searchParams = new URLSearchParams();
+    console.log("currentOrder: " + JSON.stringify(currentOrder)); // Temporary add
+    console.log("currentOrder itemid[0]: " + currentOrder.listItemId[0]); // Temporary add
     searchParams.append("commonOrder", JSON.stringify(currentOrder));
 
     let query = "/ProductECommerce/ReloadOneOrder";

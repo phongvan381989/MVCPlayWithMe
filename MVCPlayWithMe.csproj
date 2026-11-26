@@ -350,6 +350,7 @@
     <Compile Include="General\Common.cs" />
     <Compile Include="General\Cookie.cs" />
     <Compile Include="General\CookieResultState.cs" />
+    <Compile Include="General\JsonHelper.cs" />
     <Compile Include="General\LongToStringConverter.cs" />
     <Compile Include="General\MyLogger.cs" />
     <Compile Include="General\MyMySql.cs" />

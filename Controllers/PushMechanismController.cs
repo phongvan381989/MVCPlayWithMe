@@ -27,6 +27,7 @@ using System.Threading.Tasks;
 using System.Web;
 using System.Web.Mvc;
 using static MVCPlayWithMe.General.Common;
+using MVCPlayWithMe.OpenPlatform.Model.TikTokApp;
 
 namespace MVCPlayWithMe.Controllers
 {
@@ -133,7 +134,7 @@ namespace MVCPlayWithMe.Controllers
                         // Lấy sản phẩm trong đơn
                         MyLogger.GetInstance().Info("Update quantity at customer cancel and order has pakcked" + orderStatusPush.ordersn);
                         // Không quan tâm thành công hay thất bại, nếu xịt thì phải chịu
-                        await ProductController.UpdateQuantityOfProductsInOrder(EECommerceType.SHOPEE, orderStatusPush.ordersn, conn);
+                        await CommonProductSupporting.UpdateQuantityOfProductsInOrder(EECommerceType.SHOPEE, orderStatusPush.ordersn, conn);
                     }
                     return;
                 }
@@ -537,6 +538,36 @@ namespace MVCPlayWithMe.Controllers
         }
 
         /// <summary>
+        /// Xử lý thông báo thay đổi trạng thái Return/Refund của TikTok Shop
+        /// Lưu/cập nhật trạng thái đơn vào danh sách cần điều chỉnh/hủy hóa đơn đã xuất do khách trả hàng hoàn tiền
+        /// </summary>
+        private async Task TikTokHandleReturnStatusPushAsync(TikTokReturnStatusPushData returnPushData)
+        {
+            if (returnPushData == null) return;
+
+            try
+            {
+                MyLogger.GetInstance().Info($"TikTok Return Status Push: order_id={returnPushData.order_id}, return_id={returnPushData.return_id}, status={returnPushData.return_status}");
+
+                if (returnPushData.return_status == TikTokReturnStatus.RETURN_OR_REFUND_REQUEST_SUCCESS ||
+                    returnPushData.return_status == TikTokReturnStatus.RETURN_OR_REFUND_REQUEST_COMPLETE)
+                {
+                    // Lưu/cập nhật trạng thái đơn vào danh sách cần điều chỉnh/hủy hóa đơn đã xuất do khách trả hàng hoàn tiền
+                    // Tương tự logic Shopee
+                    await ECommerceOrderCheckInvoiceMySql.InsertOrIgnoreAsync(
+                        returnPushData.order_id,
+                        EECommerceType.TIKTOK);
+
+                    MyLogger.GetInstance().Info($"TikTok Return Status Push handled successfully: order_id={returnPushData.order_id}");
+                }
+            }
+            catch (Exception ex)
+            {
+                MyLogger.GetInstance().Warn($"TikTokHandleReturnStatusPushAsync exception: {ex}");
+            }
+        }
+
+        /// <summary>
         /// Xử lý thông báo thay đổi trạng thái đơn hàng TikTok Shop
         /// Giữ chỗ trong kho khi phát sinh đơn, nên cập nhật lại tồn kho
         /// và số lượng lên các sản phẩm khác trên các nền tảng SHOPEE, TIKI, LAZADA
@@ -554,13 +585,13 @@ namespace MVCPlayWithMe.Controllers
 
                     // Insert trạng thái đơn vào danh sách xuất hóa đơn (chỉ insert nếu chưa tồn tại)
                     bool isNewOrder = await EInvoiceMySql.InsertOrderStatusBackgroundAsync(orderStatusPush.order_id,
-                        EECommerceType.ALL, orderStatusPush.order_status, conn);
+                        EECommerceType.TIKTOK, orderStatusPush.order_status, conn);
 
                     // Xuất hóa đơn tự động chỉ cho đơn MỚI (tránh duplicate khi sàn gửi notification trùng)
                     if (isNewOrder)
                     {
                         // TODO: Implement TikTok order detail fetch and invoice generation
-                        var orderDetail = await TikTokShopOrderAPI.GetOrderDetailAsync(orderStatusPush.order_id);
+                        var orderDetail = await TikTokShopOrderAPI.TikTokGetOrderDetailAsync(orderStatusPush.order_id);
                         CommonOrder commonOrder = new CommonOrder(orderDetail);
                         //await TikTokMySql.TikTokGetMappingOfCommonOrderConnectOutAsync(commonOrder, conn);
                         await CommonCassoInvoiceAPI.IssueInvoiceBackground(commonOrder, conn);
@@ -574,6 +605,7 @@ namespace MVCPlayWithMe.Controllers
             // CANCELLED: đơn hủy - cần hoàn kho
             // Các trạng thái khác không xử lý để tránh quá tải server khi có nhiều thông báo đồng thời
             if (orderStatusPush.order_status != TikTokOrderStatus.UNPAID &&
+                orderStatusPush.order_status != TikTokOrderStatus.ON_HOLD &&
                 orderStatusPush.order_status != TikTokOrderStatus.AWAITING_SHIPMENT &&
                 orderStatusPush.order_status != TikTokOrderStatus.CANCELLED)
             {
@@ -588,13 +620,13 @@ namespace MVCPlayWithMe.Controllers
                 {
                     // Lưu vào bảng check đơn hủy nhưng đã đóng
                     await ECommerceOrderReturnShopMySql.InsertIfPackedAsync(orderStatusPush.order_id,
-                        EECommerceType.ALL, EOrderType.NORMAL, conn);
+                        EECommerceType.TIKTOK, EOrderType.NORMAL, conn);
                 }
 
                 // Lấy trạng thái cuối cùng của đơn trong DB
                 TbEcommerceOrder tbEcommerceOrderLastest = await TikiMySql.GetLastestStatusOfECommerceOrderAsync(
                     orderStatusPush.order_id,
-                    EECommerceType.ALL, conn);
+                    EECommerceType.TIKTOK, conn);
 
                 ECommerceOrderStatus oldStatus = (ECommerceOrderStatus)tbEcommerceOrderLastest.status;
 
@@ -616,7 +648,7 @@ namespace MVCPlayWithMe.Controllers
                         Thread.Sleep(10000);
 
                         MyLogger.GetInstance().Info("TikTok: Update quantity at customer cancel and order has packed - " + orderStatusPush.order_id);
-                        await ProductController.UpdateQuantityOfProductsInOrder(EECommerceType.ALL, orderStatusPush.order_id, conn);
+                        await CommonProductSupporting.UpdateQuantityOfProductsInOrder(EECommerceType.TIKTOK, orderStatusPush.order_id, conn);
                     }
                     return;
                 }
@@ -628,23 +660,23 @@ namespace MVCPlayWithMe.Controllers
                 try
                 {
                     // Lấy chi tiết đơn hàng từ TikTok Shop
-                    TikTokOrder orderDetail = await TikTokShopOrderAPI.GetOrderDetailAsync(orderStatusPush.order_id);
+                    TikTokOrder orderDetail = await TikTokShopOrderAPI.TikTokGetOrderDetailAsync(orderStatusPush.order_id);
 
                     if (orderDetail != null)
                     {
                         // TODO: Implement CommonOrder constructor for TikTokOrder
-                        // CommonOrder commonOrder = new CommonOrder(orderDetail);
-                        // await TikTokMySql.TikTokGetMappingOfCommonOrderConnectOutAsync(commonOrder, conn);
+                        CommonOrder commonOrder = new CommonOrder(orderDetail);
+                        await TikTokMySql.TikTokGetMappingOfCommonOrderConnectOutAsync(commonOrder, conn);
 
-                        // MySqlResultState resultState = await TikiMySql.UpdateQuantityOfProductInWarehouseFromOrderConnectOutAsync(
-                        //     commonOrder, status, orderStatusPush.update_time, oldStatus,
-                        //     EECommerceType.ALL, conn);
+                        MySqlResultState resultState = await TikiMySql.UpdateQuantityOfProductInWarehouseFromOrderConnectOutAsync(
+                            commonOrder, status, orderStatusPush.update_time, oldStatus,
+                            EECommerceType.TIKTOK, conn);
 
-                        // if (resultState != null && resultState.myAnything == 1)
-                        // {
-                        //     // Cập nhật số lượng sản phẩm khác trên sàn SHOPEE, TIKI, LAZADA
-                        //     await CommonProductSupporting.GetListNeedUpdateQuantityAndUpdate_CoreAsync();
-                        // }
+                        if (resultState != null && resultState.myAnything == 1)
+                        {
+                            // Cập nhật số lượng sản phẩm khác trên sàn SHOPEE, TIKI, LAZADA
+                            await CommonProductSupporting.GetListNeedUpdateQuantityAndUpdate_CoreAsync();
+                        }
 
                         MyLogger.GetInstance().Info($"TikTok order status push handled: {orderStatusPush.order_id} - {orderStatusPush.order_status}");
                     }
@@ -679,9 +711,16 @@ namespace MVCPlayWithMe.Controllers
                     TikTokOrderStatusPushData orderStatusPush = JsonConvert.DeserializeObject<TikTokOrderStatusPushData>(obj["data"].ToString());
                     await TikTokHandleOrderStatusPushAsync(orderStatusPush);
                 }
+                // type = 12: Return Status Change notification (RETURN_STATUS_CHANGE webhook event)
+                else if (type == 12)
+                {
+                    TikTokReturnStatusPushData returnStatusPush = JsonConvert.DeserializeObject<TikTokReturnStatusPushData>(obj["data"].ToString());
+                    await TikTokHandleReturnStatusPushAsync(returnStatusPush);
+                }
                 // TODO: Handle other notification types when needed
                 // type = 2: Product status change
-                // type = 3: Return/refund updates
+                // type = 3: Recipient address update
+                // type = 4: Package update
                 // etc.
             }
             catch (Exception ex)

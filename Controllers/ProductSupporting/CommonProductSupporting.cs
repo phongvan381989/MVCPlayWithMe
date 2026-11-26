@@ -7,6 +7,7 @@ using MVCPlayWithMe.OpenPlatform.API.LazadaAPI;
 using MVCPlayWithMe.OpenPlatform.API.ShopeeAPI.ShopeeCreateProduct;
 using MVCPlayWithMe.OpenPlatform.API.ShopeeAPI.ShopeeOrder;
 using MVCPlayWithMe.OpenPlatform.API.TikiAPI.Order;
+using MVCPlayWithMe.OpenPlatform.API.TikTokShopAPI;
 using MVCPlayWithMe.OpenPlatform.Model;
 using MVCPlayWithMe.OpenPlatform.Model.LazadaApp.LazadaOrder;
 using MVCPlayWithMe.OpenPlatform.Model.LazadaApp.LazadaProduct;
@@ -15,6 +16,7 @@ using MVCPlayWithMe.OpenPlatform.Model.ShopeeApp.ShopeeOrder;
 using MVCPlayWithMe.OpenPlatform.Model.ShopeeApp.ShopeeProduct;
 using MVCPlayWithMe.OpenPlatform.Model.TikiApp.Order;
 using MVCPlayWithMe.OpenPlatform.Model.TikiApp.Product;
+using MVCPlayWithMe.OpenPlatform.Model.TikTokApp;
 using MySqlConnector;
 using Newtonsoft.Json;
 using System;
@@ -675,10 +677,105 @@ namespace MVCPlayWithMe.Controllers.ProductSupporting
             {
                 await LazadaMySql.LazadaGetMappingOfCommonOrderConnectOutAsync(order, conn);
             }
+            else if (order.ecommerceName == eTikTok)
+            {
+                await TikTokMySql.TikTokGetMappingOfCommonOrderConnectOutAsync(order, conn);
+            }
             else if (order.ecommerceName == ePlayWithMe || order.ecommerceName == eManual)
             {
                 await OrderMySql.PlayWithMeGetMappingOfCommonOrderConnectOut(order, conn);
             }
+        }
+
+
+        // Cập nhật tồn kho lên sàn những sản phẩm trong đơn
+        public static async Task<MySqlResultState> UpdateQuantityOfProductsInOrder(
+            EECommerceType eECommerceType,
+            string orderCode,
+            MySqlConnection conn)
+        {
+            MySqlResultState reuslt = new MySqlResultState();
+            try
+            {
+                CommonOrder commonOrder = null;
+                if (eECommerceType == EECommerceType.SHOPEE)
+                {
+                    // Lấy sản phẩm trong đơn
+                    ShopeeOrderDetail shopeeOrderDetail = await ShopeeGetOrderDetail.ShopeeOrderGetOrderDetailFromOrderSNAsync(orderCode);
+                    if (shopeeOrderDetail != null)
+                    {
+                        commonOrder = new CommonOrder(shopeeOrderDetail);
+                        await ShopeeMySql.ShopeeGetMappingOfCommonOrderConnectOutAsync(commonOrder, conn);
+                    }
+                }
+                else if (eECommerceType == EECommerceType.TIKTOK)
+                {
+                    var orderDetail = await TikTokShopOrderAPI.TikTokGetOrderDetailAsync(orderCode);
+                    commonOrder = new CommonOrder(orderDetail);
+                    if (commonOrder != null)
+                    {
+                        // TODO: Implement TikTok order detail processing
+                        await TikTokMySql.TikTokGetMappingOfCommonOrderConnectOutAsync(commonOrder, conn);
+                    }
+                }
+                if(commonOrder != null)
+                {
+                    await LoadMappingForCommonOrder(commonOrder, conn);
+
+                    // Lấy danh sách commonItem để cập nhật số lượng
+                    List<CommonItem> commonItems = new List<CommonItem>();
+                    for (int i = 0; i < commonOrder.listItemId.Count; i++)
+                    {
+                        CommonItem commonItem = null;
+                        Boolean isExist = false;
+                        foreach (CommonItem objItem in commonItems)
+                        {
+                            if (objItem.itemId == commonOrder.listItemId[i])
+                            {
+                                isExist = true;
+                                commonItem = objItem;
+                                break;
+                            }
+                        }
+                        if (!isExist)
+                        {
+                            commonItem = new CommonItem();
+                            commonItem.itemId = commonOrder.listItemId[i];
+                            commonItems.Add(commonItem);
+                        }
+
+                        CommonModel commonModel = new CommonModel();
+                        commonModel.modelId = commonOrder.listModelId[i];
+                        commonModel.mapping = commonOrder.listMapping[i];
+                        commonItem.models.Add(commonModel);
+                    }
+
+                    if(eECommerceType == EECommerceType.SHOPEE)
+                    {
+                        foreach (var commonItem in commonItems)
+                        {
+                            await ShopeeProductSupporting.ShopeeUpdateQuantityOfOneItemAsync(commonItem);
+                        }
+                    }
+                    else if (eECommerceType == EECommerceType.LAZADA)
+                    {
+                        await LazadaProductSupporting.LazadaUpdateQuantity_CoreAsync(commonItems);
+                    }
+                    else if (eECommerceType == EECommerceType.TIKI)
+                    {
+                        await TikiProductSupporting.TikiUpdateQuantity_BatchAsync(commonItems);
+                    }
+                    else if (eECommerceType == EECommerceType.TIKTOK)
+                    {
+                        await TikTokProductSupporting.TikTokUpdateQuantity(commonItems);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Common.SetResultException(ex, reuslt);
+            }
+            return reuslt;
         }
     }
 }

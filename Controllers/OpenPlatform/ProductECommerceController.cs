@@ -19,6 +19,7 @@ using MVCPlayWithMe.OpenPlatform.Model.ShopeeApp.ShopeeProduct;
 using MVCPlayWithMe.OpenPlatform.Model.TikiApp.Order;
 using MVCPlayWithMe.OpenPlatform.Model.TikiApp.Product;
 using MVCPlayWithMe.OpenPlatform.Model.TikTokApp;
+using MVCPlayWithMe.OpenPlatform.Model.TikTokApp.TikTokOrder;
 using MVCPlayWithMe.OpenPlatform.Model.TikTokApp.TikTokProduct;
 using MySqlConnector;
 using Newtonsoft.Json;
@@ -822,7 +823,7 @@ namespace MVCPlayWithMe.Controllers.OpenPlatform
 
             CommonOrderStatus commonOrderStatus = (CommonOrderStatus)orderStatus;
 
-            return JsonConvert.SerializeObject(await OrderMySql.GetListCommonOrderByDateTime_StatusAsync(time_from, commonOrderStatus));
+            return JsonHelper.SerializeObject(await OrderMySql.GetListCommonOrderByDateTime_StatusAsync(time_from, commonOrderStatus));
         }
 
         /// <summary>
@@ -840,7 +841,7 @@ namespace MVCPlayWithMe.Controllers.OpenPlatform
             List<CommonOrder> lsCommonOrder = new List<CommonOrder>();
             if ((await AuthentAdministratorAsync()) == null)
             {
-                return JsonConvert.SerializeObject(lsCommonOrder);
+                return JsonHelper.SerializeObject(lsCommonOrder);
             }
             CommonOrderStatus commonOrderStatus = (CommonOrderStatus)orderStatus;
             // Lấy đơn hàng tiki
@@ -857,23 +858,35 @@ namespace MVCPlayWithMe.Controllers.OpenPlatform
             // Lấy đơn hàng của Shopee, Lazada
             List<ShopeeOrderDetail> lsOrderShopeeFullInfo = null ;
             List<ShopeeBookingDetail> lsBookingShopeeFullInfo = null;
+
+            List<LazadaOrder> lsOrderLazadaFullInfo = null;
+            List<TikTokOrder> lsOrderTikTokFullInfo = null;
             DateTime time_from, time_to;
             time_from = DateTime.Today;
             time_to = DateTime.Today;
+
+            TikTokOrderTimeRange tikTokOrderTimeRange = TikTokOrderTimeRange.OneDay;
             if ((EnumOrderItemFilterByDate)fromTo == EnumOrderItemFilterByDate.today)
+            {
                 time_from = time_to.AddDays(-1);
+            }
             else if ((EnumOrderItemFilterByDate)fromTo == EnumOrderItemFilterByDate.last7days)
+            {
                 time_from = time_to.AddDays(-7);
+                tikTokOrderTimeRange = TikTokOrderTimeRange.SevenDays;
+            }
             else if ((EnumOrderItemFilterByDate)fromTo == EnumOrderItemFilterByDate.last30days)
+            {
                 time_from = time_to.AddDays(-30);
+                tikTokOrderTimeRange = TikTokOrderTimeRange.ThirtyDays;
+            }
             time_to = DateTime.Now.AddDays(1).Date;
 
             using (MySqlConnection conn = new MySqlConnection(MyMySql.connStr))
             {
                 await conn.OpenAsync();
 
-                // Lấy đơn hàng của shopee, lazada
-                List<LazadaOrder> lsOrderLazadaFullInfo = null;
+                // Lấy đơn hàng của shopee, lazada, tiktok
                 if (commonOrderStatus == CommonOrderStatus.CANCELLED)
                 {
                     // Shopee
@@ -891,6 +904,11 @@ namespace MVCPlayWithMe.Controllers.OpenPlatform
 
                     // Lazada
                     lsOrderLazadaFullInfo = await LazadaOrderAPI.LazadaGetOrdersDetailCanceledAsync(time_from);
+
+                    // Tiktok
+                    lsOrderTikTokFullInfo =
+                        await TikTokShopOrderAPI.TikTokGetOrdersStatusCanceledAsync(tikTokOrderTimeRange);
+
                 }
                 else if (commonOrderStatus == CommonOrderStatus.READY_TO_SHIP_PROCESSED)
                 {
@@ -907,6 +925,10 @@ namespace MVCPlayWithMe.Controllers.OpenPlatform
 
                     // Lazada
                     lsOrderLazadaFullInfo = await LazadaOrderAPI.LazadaGetOrdersDetailReadyToShipAsync(time_from);
+
+                    // Tiktok
+                    lsOrderTikTokFullInfo =
+                        await TikTokShopOrderAPI.TikTokGetOrdersStatusReadyToShipAsync(tikTokOrderTimeRange);
                 }
                 // Shopee không hỗ trợ lọc order status theo TO_CONFIRM_RECEIVE
                 //else if(eOrderStatus == CommonOrderStatus.TO_CONFIRM_RECEIVE)
@@ -938,6 +960,10 @@ namespace MVCPlayWithMe.Controllers.OpenPlatform
 
                     // Lazada
                     lsOrderLazadaFullInfo = await LazadaOrderAPI.LazadaGetOrdersDetailAllAsync(time_from);
+
+                    // Tiktok
+                    lsOrderTikTokFullInfo =
+                        await TikTokShopOrderAPI.TikTokGetOrdersStatusAllAsync(tikTokOrderTimeRange);
                 }
 
                 // Shopee
@@ -969,6 +995,14 @@ namespace MVCPlayWithMe.Controllers.OpenPlatform
                         lsCommonOrder.Add(new CommonOrder(order));
                     }
                 }
+                // Tiktok
+                if (lsOrderTikTokFullInfo != null)
+                {
+                    foreach (var order in lsOrderTikTokFullInfo)
+                    {
+                        lsCommonOrder.Add(new CommonOrder(order));
+                    }
+                }
             }
 
             // Lấy đơn hàng của web Play With Me, đơn thủ công
@@ -976,7 +1010,7 @@ namespace MVCPlayWithMe.Controllers.OpenPlatform
 
             // Cập nhật trạng thái đơn hàng: giữ chỗ / hủy giữ chỗ / đã đóng / đã hoàn
             await OrderMySql.GetOrderStatusInWarehouseToCommonOrderAsync(lsCommonOrder);
-            return JsonConvert.SerializeObject(lsCommonOrder);
+            return JsonHelper.SerializeObject(lsCommonOrder);
         }
 
         // Từ tên sàn, mã đơn hoặc mã vận đơn (với sàn SHOPEE, LAZADA) hoặc mã booking lấy được thông tin CommonOrder
@@ -988,7 +1022,7 @@ namespace MVCPlayWithMe.Controllers.OpenPlatform
             List<CommonOrder> lsCommonOrder = new List<CommonOrder>();
             if ((await AuthentAdministratorAsync()) == null)
             {
-                return JsonConvert.SerializeObject(lsCommonOrder);
+                return JsonHelper.SerializeObject(lsCommonOrder);
             }
             CommonOrder commonOrder = null;
 
@@ -1072,6 +1106,14 @@ namespace MVCPlayWithMe.Controllers.OpenPlatform
                     commonOrder = new CommonOrder(tikiOrder);
                 }
             }
+            else if (ecommerce == Common.eTikTok)
+            {
+                TikTokOrder tikTokOrder = await TikTokShopOrderAPI.TikTokGetOrderDetailAsync(sn_trackingNumber);
+                if (tikTokOrder != null)
+                {
+                    commonOrder = new CommonOrder(tikTokOrder);
+                }
+            }
 
             if (commonOrder != null)
             {
@@ -1081,7 +1123,7 @@ namespace MVCPlayWithMe.Controllers.OpenPlatform
             // Cập nhật trạng thái đơn hàng: giữ chỗ / hủy giữ chỗ / đã đóng / đã hoàn
             await OrderMySql.GetOrderStatusInWarehouseToCommonOrderAsync(lsCommonOrder);
 
-            return JsonConvert.SerializeObject(lsCommonOrder);
+            return JsonHelper.SerializeObject(lsCommonOrder);
         }
 
         [HttpPost]
@@ -1091,7 +1133,7 @@ namespace MVCPlayWithMe.Controllers.OpenPlatform
 
             if ((await AuthentAdministratorAsync()) == null)
             {
-                return JsonConvert.SerializeObject(null);
+                return JsonHelper.SerializeObject(null);
             }
 
             CommonOrder commonOrder = null;
@@ -1103,7 +1145,7 @@ namespace MVCPlayWithMe.Controllers.OpenPlatform
                 }
             }
 
-            return JsonConvert.SerializeObject(commonOrder);
+            return JsonHelper.SerializeObject(commonOrder);
         }
 
         /// <summary>
@@ -1116,7 +1158,7 @@ namespace MVCPlayWithMe.Controllers.OpenPlatform
             CommonOrder order = JsonConvert.DeserializeObject<CommonOrder>(commonOrder);
             if ((await AuthentAdministratorAsync()) == null)
             {
-                return JsonConvert.SerializeObject(order);
+                return JsonHelper.SerializeObject(order);
             }
 
             using (MySqlConnection conn = new MySqlConnection(MyMySql.connStr))
@@ -1139,7 +1181,7 @@ namespace MVCPlayWithMe.Controllers.OpenPlatform
                     MyLogger.GetInstance().Warn(ex.ToString());
                 }
             }
-            return JsonConvert.SerializeObject(order);
+            return JsonHelper.SerializeObject(order);
         }
 
         [HttpPost]
@@ -1237,7 +1279,7 @@ namespace MVCPlayWithMe.Controllers.OpenPlatform
                 {
                     // Cập nhật số lượng sản phẩm khác trên sàn SHOPEE, TIKI, LAZADA. Không quan tâm kết quả thành công hay không
                     await CommonProductSupporting.GetListNeedUpdateQuantityAndUpdate_CoreAsync();
-                }    
+                }
             }
             catch (Exception ex)
             {

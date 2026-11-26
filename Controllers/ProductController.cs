@@ -13,6 +13,7 @@ using MVCPlayWithMe.OpenPlatform.API.ShopeeAPI.ShopeeProduct;
 using MVCPlayWithMe.OpenPlatform.API.TikiAPI;
 using MVCPlayWithMe.OpenPlatform.API.TikiAPI.Category;
 using MVCPlayWithMe.OpenPlatform.API.TikiAPI.Product;
+using MVCPlayWithMe.OpenPlatform.API.TikTokShopAPI;
 using MVCPlayWithMe.OpenPlatform.Model;
 using MVCPlayWithMe.OpenPlatform.Model.LazadaApp.LazadaProduct;
 using MVCPlayWithMe.OpenPlatform.Model.ShopeeApp.ShopeeCreateProduct;
@@ -2385,66 +2386,6 @@ namespace MVCPlayWithMe.Controllers
             return true;
         }
 
-        // Cập nhật tồn kho lên sàn những sản phẩm trong đơn
-        public static async Task<MySqlResultState> UpdateQuantityOfProductsInOrder(
-            EECommerceType eECommerceType,
-            string orderCode,
-            MySqlConnection conn)
-        {
-            MySqlResultState reuslt = new MySqlResultState();
-            try
-            {
-                if (eECommerceType == EECommerceType.SHOPEE)
-                {
-                    // Lấy sản phẩm trong đơn
-                    ShopeeOrderDetail shopeeOrderDetail = await ShopeeGetOrderDetail.ShopeeOrderGetOrderDetailFromOrderSNAsync(orderCode);
-                    if (shopeeOrderDetail != null)
-                    {
-                        CommonOrder commonOrder = new CommonOrder(shopeeOrderDetail);
-                        await ShopeeMySql.ShopeeGetMappingOfCommonOrderConnectOutAsync(commonOrder, conn);
-
-                        // Lấy danh sách commonItem để cập nhật số lượng
-                        List<CommonItem> commonItems = new List<CommonItem>();
-                        for (int i = 0; i < commonOrder.listItemId.Count; i++)
-                        {
-                            CommonItem commonItem = null;
-                            Boolean isExist = false;
-                            foreach (CommonItem objItem in commonItems)
-                            {
-                                if (objItem.itemId == commonOrder.listItemId[i])
-                                {
-                                    isExist = true;
-                                    commonItem = objItem;
-                                    break;
-                                }
-                            }
-                            if (!isExist)
-                            {
-                                commonItem = new CommonItem();
-                                commonItem.itemId = commonOrder.listItemId[i];
-                                commonItems.Add(commonItem);
-                            }
-
-                            CommonModel commonModel = new CommonModel();
-                            commonModel.modelId = commonOrder.listModelId[i];
-                            commonModel.mapping = commonOrder.listMapping[i];
-                            commonItem.models.Add(commonModel);
-                        }
-
-                        foreach (var commonItem in commonItems)
-                        {
-                            await ShopeeProductSupporting.ShopeeUpdateQuantityOfOneItemAsync(commonItem/*, conn*/);
-                        }
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Common.SetResultException(ex, reuslt);
-            }
-            return reuslt;
-        }
-
         [HttpPost]
         public async Task<string> UpdateInventoryForOrder(string code = null, int? ecommerce = null)
         {
@@ -2480,7 +2421,7 @@ namespace MVCPlayWithMe.Controllers
                 using (MySqlConnection conn = new MySqlConnection(MyMySql.connStr))
                 {
                     await conn.OpenAsync();
-                    await UpdateQuantityOfProductsInOrder(ecomType, code, conn);
+                    await CommonProductSupporting.UpdateQuantityOfProductsInOrder(ecomType, code, conn);
                 }
 
                 return JsonConvert.SerializeObject(result);

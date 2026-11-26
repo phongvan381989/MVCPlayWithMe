@@ -306,6 +306,41 @@ namespace MVCPlayWithMe.General
             }
         }
 
+        public static ulong GetUInt64(MySqlDataReader rdr, string columnName)
+        {
+            if (Convert.IsDBNull(rdr[columnName]))
+                return 0;
+
+            try
+            {
+                return rdr.GetUInt64(columnName);
+            }
+            catch (Exception ex)
+            {
+                MyLogger.GetInstance().Warn($"GetInt64 failed for column '{columnName}': {ex.Message}");
+                return 0;
+            }
+        }
+
+        /// <summary>
+        /// Overload: Đọc Int64 từ column index (nhanh hơn khi đọc nhiều rows)
+        /// </summary>
+        public static ulong GetUInt64(MySqlDataReader rdr, int indexColumn)
+        {
+            if (Convert.IsDBNull(rdr[indexColumn]))
+                return 0;
+
+            try
+            {
+                return rdr.GetUInt64(indexColumn);
+            }
+            catch (Exception ex)
+            {
+                MyLogger.GetInstance().Warn($"GetInt64 failed for column index {indexColumn}: {ex.Message}");
+                return 0;
+            }
+        }
+
         public static string GetString(MySqlDataReader rdr, string columnName)
         {
             if (Convert.IsDBNull(rdr[columnName]))
