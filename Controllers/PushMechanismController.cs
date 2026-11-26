@@ -372,6 +372,30 @@ namespace MVCPlayWithMe.Controllers
             return string.Empty;
         }
 
+        private async Task LazadaHandleReverseOrderPushAsync(LazadaReverseOrderPush reverseOrderPush)
+        {
+            if (reverseOrderPush == null) return;
+
+            try
+            {
+                MyLogger.GetInstance().Info($"Lazada Reverse Order Push: trade_order_id={reverseOrderPush.trade_order_id}, reverse_order_id={reverseOrderPush.reverse_order_id}, status={reverseOrderPush.reverse_status}");
+
+                if (reverseOrderPush.reverse_status == LazadaReverseStatus.REFUND_SUCCESS ||
+                    reverseOrderPush.reverse_status == LazadaReverseStatus.RTM_RECEIVE_ITEM)
+                {
+                    // TODO: Thêm logic xử lý chi tiết cho reverse order
+                    // Lưu/cập nhật trạng thái đơn vào danh sách cần điều chỉnh/hủy hóa đơn đã xuất
+                    await ECommerceOrderCheckInvoiceMySql.InsertOrIgnoreAsync(
+                    reverseOrderPush.trade_order_id.ToString(),
+                    EECommerceType.LAZADA);
+                }
+            }
+            catch (Exception ex)
+            {
+                MyLogger.GetInstance().Warn($"LazadaHandleReverseOrderPushAsync exception: {ex}");
+            }
+        }
+
         private async Task LazadaHandleOrderStatusPushAsync(LazadaOrderStatusPush orderStatusPush)
         {
             if (orderStatusPush == null) return;
@@ -495,7 +519,7 @@ namespace MVCPlayWithMe.Controllers
                     return;
                 }
 
-                // Webhook API Trade Order Notifications: Lấy thay đổi trạng thái đơn hàng
+                // message_type == 0: Webhook API Trade Order Notifications - Lấy thay đổi trạng thái đơn hàng
                 if (message_type == 0)
                 {
                     // Thực tế ghi log thấy lazada đang duplicate thông báo cùng thời điểm(bắn quá nhiều notification giống nhau ở cùng thời điểm)
@@ -503,6 +527,13 @@ namespace MVCPlayWithMe.Controllers
                     // Giải quyết: Ngay lập tức lấy trade_order_id id, status_update_time và so sánh với biến cũ
                     LazadaOrderStatusPush orderStatusPush = JsonConvert.DeserializeObject<LazadaOrderStatusPush>(obj["data"].ToString());
                     await LazadaHandleOrderStatusPushAsync(orderStatusPush);
+                }
+                // message_type == 10: Reverse Order Notifications - Thông báo trả hàng/hoàn tiền
+                // TODO: Xác nhận message_type cho reverse order từ Lazada documentation
+                else if (message_type == 10)
+                {
+                    LazadaReverseOrderPush reverseOrderPush = JsonConvert.DeserializeObject<LazadaReverseOrderPush>(obj["data"].ToString());
+                    await LazadaHandleReverseOrderPushAsync(reverseOrderPush);
                 }
             }
             catch (Exception ex)
@@ -557,8 +588,6 @@ namespace MVCPlayWithMe.Controllers
                     await ECommerceOrderCheckInvoiceMySql.InsertOrIgnoreAsync(
                         returnPushData.order_id,
                         EECommerceType.TIKTOK);
-
-                    MyLogger.GetInstance().Info($"TikTok Return Status Push handled successfully: order_id={returnPushData.order_id}");
                 }
             }
             catch (Exception ex)

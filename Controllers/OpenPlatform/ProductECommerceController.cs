@@ -1100,10 +1100,24 @@ namespace MVCPlayWithMe.Controllers.OpenPlatform
             }
             else if (ecommerce == Common.eTiki)
             {
-                TikiOrder tikiOrder = await TikiGetListOrders.TikiGetOrderFromCode(sn_trackingNumber);
-                if (tikiOrder != null)
+                // Lấy mã đơn hàng từ DB dựa vào tham số mã đơn hàng hoặc mã vận đơn
+                using (MySqlConnection conn = new MySqlConnection(MyMySql.connStr))
                 {
-                    commonOrder = new CommonOrder(tikiOrder);
+                    await conn.OpenAsync();
+                    var (sn, trackingNumber) = await TikiMySql.GetSN_TrackingNumberFromSN_TrackingNumberConnectOutAsync(
+                        sn_trackingNumber, EECommerceType.LAZADA, conn);
+
+                    if (string.IsNullOrEmpty(sn)) // Vì push message xịt, nên chưa có thông tin mã đơn
+                    {
+                        // Ta cần lấy sn từ mã đơn
+                        sn = sn_trackingNumber; // Nếu người dùng nhập mã vận đơn ở đây thì không tìm thấy dữ liệu chi tiết đơn hàng từ sàn
+                    }
+
+                    TikiOrder tikiOrder = await TikiGetListOrders.TikiGetOrderFromCode(sn);
+                    if (tikiOrder != null)
+                    {
+                        commonOrder = new CommonOrder(tikiOrder);
+                    }
                 }
             }
             else if (ecommerce == Common.eTikTok)
