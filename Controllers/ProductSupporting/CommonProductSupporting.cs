@@ -17,6 +17,7 @@ using MVCPlayWithMe.OpenPlatform.Model.ShopeeApp.ShopeeProduct;
 using MVCPlayWithMe.OpenPlatform.Model.TikiApp.Order;
 using MVCPlayWithMe.OpenPlatform.Model.TikiApp.Product;
 using MVCPlayWithMe.OpenPlatform.Model.TikTokApp;
+using MVCPlayWithMe.OpenPlatform.Model.TikTokApp.TikTokOrder;
 using MySqlConnector;
 using Newtonsoft.Json;
 using System;
@@ -640,7 +641,13 @@ namespace MVCPlayWithMe.Controllers.ProductSupporting
                 }
                 else if (ecommerce == Common.eTikTok)
                 {
+                    TikTokOrder orderDetail =
+                        await TikTokShopOrderAPI.TikTokGetOrderDetailAsync(orderCode);
 
+                    if (orderDetail != null)
+                    {
+                        commonOrder = new CommonOrder(orderDetail);
+                    }
                 }
                 else
                 {

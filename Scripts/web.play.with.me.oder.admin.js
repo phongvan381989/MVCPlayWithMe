@@ -96,7 +96,6 @@ async function GetListOrder() {
 
     // Hiển thị danh sách đơn hàng
     listOrder = JSON.parse(responseDB.responseText);
-    console.log("listOrder: " + JSON.stringify(listOrder)); // Temporary add
 
     ECommerceTypeChange();
 }
@@ -252,8 +251,6 @@ async function OrderDetailFromServer() {
 
     // Hiển thị danh sách đơn hàng. Danh sách sẽ chỉ gồm 1 đơn hàng
     let listOrderFromSN = JSON.parse(responseDB.responseText);
-
-    console.log("listOrderFromSN: " + JSON.stringify(listOrderFromSN)); // Temporary add
 
     // Không filter
     //document.getElementById("all-order").checked = true;
@@ -1035,8 +1032,6 @@ async function RefreshOrder() {
     }
 
     const searchParams = new URLSearchParams();
-    console.log("currentOrder: " + JSON.stringify(currentOrder)); // Temporary add
-    console.log("currentOrder itemid[0]: " + currentOrder.listItemId[0]); // Temporary add
     searchParams.append("commonOrder", JSON.stringify(currentOrder));
 
     let query = "/ProductECommerce/ReloadOneOrder";

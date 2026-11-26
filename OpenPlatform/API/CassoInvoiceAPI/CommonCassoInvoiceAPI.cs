@@ -252,6 +252,12 @@ namespace MVCPlayWithMe.OpenPlatform.API.CassoInvoiceAPI
 
         public static Boolean CheckOrderCanIssueInvoice(CommonOrder order)
         {
+            if(order == null)
+            {
+                MyLogger.GetInstance().Warn($"Order is null. Cannot issue invoice.");
+                return false;
+            }
+
             foreach (var price in order.list_model_discounted_price)
             {
                 if (price <= 0)
