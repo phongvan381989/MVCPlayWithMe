@@ -26,15 +26,11 @@ namespace MVCPlayWithMe.Controllers.ProductSupporting
             if (vbnProductIdList.Count > 0)
             {
                 List<SanPham> listSP = await SanPhamMySql.GetListNeedUpdateQuantityConnectOutAsync(conn);
-                if (listSP.Count == 0)
-                {
-                    return;
-                }
-
-                List<SanPham> failedSPs = await SanPhamMySql.BulkUpdateQuantityAsync(conn, listSP);
 
                 // Danh sách sản phẩm kho chưa cập nhật số lượng thành công
                 List<int> listProductIdUpdateFail = new List<int>();
+
+                List<SanPham> failedSPs = await SanPhamMySql.BulkUpdateQuantityAsync(conn, listSP);
 
                 foreach (var sp in failedSPs)
                 {

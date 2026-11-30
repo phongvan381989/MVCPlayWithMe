@@ -245,9 +245,7 @@ namespace MVCPlayWithMe.Controllers.ProductSupporting
                         await ProductMySql.GetListProductOfNeedUpdateQuantityConnectOutAsync(conn, EECommerceType.TIKI);
                     if (tikiProductIdList.Count > 0)
                     {
-                        //List<CommonItem> tikiList = await TikiProductSuporting.TikiGetListNeedUpdateQuantityAndUpdateAsync(conn);
                         List<CommonItem> tikiList = await TikiProductSupporting.TikiGetListNeedUpdateQuantityAndUpdate_BatchAsync(conn);
-                        //await CommonProductSupporting.UpdateZeroStatusOfNeedUpdateQuantityConnectOutAsync(EECommerceType.TIKI, tikiProductIdList, tikiList, conn);
                         MySqlResultState result = new MySqlResultState();
                         await CommonProductSupporting.UpdateZeroStatusOfNeedUpdateQuantity_BatchConnectOutAsync(EECommerceType.TIKI, tikiProductIdList, tikiList, result, conn);
                         ls.AddRange(tikiList);

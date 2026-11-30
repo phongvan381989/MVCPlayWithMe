@@ -806,11 +806,11 @@ namespace MVCPlayWithMe.Controllers
             //        conn);
             //}
 
-            //using (MySqlConnection conn = new MySqlConnection(MyMySql.connStr))
-            //{
-            //    await conn.OpenAsync();
-            //    await VBNProductSupporting.VBNGetListNeedUpdateQuantityAndUpdateAsync(conn);
-            //}
+            using (MySqlConnection conn = new MySqlConnection(MyMySql.connStr))
+            {
+                await conn.OpenAsync();
+                await VBNProductSupporting.VBNGetListNeedUpdateQuantityAndUpdateAsync(conn);
+            }
 
             //result = await CommonCassoInvoiceAPI.GetAndSaveAccessTokenAsync();
             //01a16e8b-96f0-7be7-ab7b-8b99b7f34083
@@ -825,7 +825,8 @@ namespace MVCPlayWithMe.Controllers
             //await TikTokShopOrderAPI.GetOrderPriceDetailsAsync("587198786900756145");
             //await TikTokShopOrderAPI.GetOrderDetailAsync("587198786900756145");
             //var tikTokProducts = await TikTokShopProductAPI.GetProductsByCreateTimeAsync(TikTokProductTimeRange.ThirtyDays);
-            var tiktokProduct = await TikTokShopProductAPI.GetProductDetailAsync("1738501933969933344");
+            //var tiktokProduct = await TikTokShopProductAPI.GetProductDetailAsync("1738501933969933344");
+
 
             return JsonConvert.SerializeObject(result);
         }
