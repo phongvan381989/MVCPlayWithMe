@@ -1408,11 +1408,7 @@ namespace MVCPlayWithMe.Models.Order
                                 MySqlCommand cmdTem = order.isBooking ? cmdBooking : cmd;
                                 string status = string.Empty;
                                 cmdTem.Parameters[0].Value = order.isBooking ? order.bookingCode : order.code;
-                                if (order.ecommerceName == Common.eTiki) cmdTem.Parameters[1].Value = (int)EECommerceType.TIKI;
-                                else if (order.ecommerceName == Common.eShopee) cmdTem.Parameters[1].Value = (int)EECommerceType.SHOPEE;
-                                else if (order.ecommerceName == Common.eLazada) cmdTem.Parameters[1].Value = (int)EECommerceType.LAZADA;
-                                else if (order.ecommerceName == Common.ePlayWithMe) cmdTem.Parameters[1].Value = (int)EECommerceType.PLAY_WITH_ME;
-                                else if (order.ecommerceName == Common.eManual) cmdTem.Parameters[1].Value = (int)EECommerceType.MANUAL; ;
+                                cmdTem.Parameters[1].Value = (int)GetEECommerceTypeFromString(order.ecommerceName);
 
                                 using (MySqlDataReader rdr = (MySqlDataReader)await cmdTem.ExecuteReaderAsync())
                                 {

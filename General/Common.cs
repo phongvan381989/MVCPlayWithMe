@@ -3128,12 +3128,12 @@ namespace MVCPlayWithMe.General
             if (string.IsNullOrEmpty(input) || string.IsNullOrEmpty(charactersToRemove))
                 return input;
 
-            // Escape các ký tự đặc biệt trong Regex
-            string escaped = Regex.Escape(charactersToRemove);
-
-            // Pattern: [+*] → thay tất cả ký tự + và * bằng " "
-            string pattern = "[" + escaped + "]";
-            string result = Regex.Replace(input, pattern, " ");
+            // Không dùng Regex character class: '-' trong chuỗi sẽ thành khoảng ký tự (vd ",-–")
+            var removeSet = new HashSet<char>(charactersToRemove);
+            var sb = new System.Text.StringBuilder(input.Length);
+            foreach (char c in input)
+                sb.Append(removeSet.Contains(c) ? ' ' : c);
+            string result = sb.ToString();
 
             // Thay nhiều khoảng trắng liên tiếp = 1 khoảng trắng
             result = Regex.Replace(result, @"\s+", " ").Trim();

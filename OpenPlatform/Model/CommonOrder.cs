@@ -147,6 +147,7 @@ namespace MVCPlayWithMe.OpenPlatform.Model
 
             id = order.id;
             code = order.code;
+            shipCode = order.shipCode ?? string.Empty;
             isBooking = false;
             status = order.status;
             messageToSeller = string.Empty;
@@ -193,7 +194,7 @@ namespace MVCPlayWithMe.OpenPlatform.Model
             isBooking = false;
             bookingCode = order.booking_sn;
             // Lấy mã vận đơn
-            shipCode = order.shipCode;
+            shipCode = order.shipCode ?? string.Empty;
             status = order.order_status;
             messageToSeller = order.message_to_seller;
 
@@ -237,7 +238,7 @@ namespace MVCPlayWithMe.OpenPlatform.Model
             isBooking = true;
             bookingCode = booking.booking_sn;
             bookingStatus = booking.booking_status;
-            bookingShipCode = booking.shipCode;
+            bookingShipCode = booking.shipCode ?? string.Empty;
             matchStatus = booking.match_status;
 
             created_at = Common.GetDateFromTimestamp(booking.create_time);
@@ -274,7 +275,7 @@ namespace MVCPlayWithMe.OpenPlatform.Model
             id = -1;
             isBooking = false;
             code = order.order_id.ToString();
-            shipCode = order.orderItems[0].tracking_code;
+            shipCode = order.orderItems[0].tracking_code ?? string.Empty;
             if (order.statuses != null && order.statuses.Count != 0)
             {
                 status = order.statuses[0];
@@ -342,7 +343,7 @@ namespace MVCPlayWithMe.OpenPlatform.Model
             ecommerceName = Common.eTikTok;
             id = -1;
             code = order.id;
-            shipCode = order.tracking_number;
+            shipCode = order.tracking_number ?? string.Empty;
             status = order.status;
             messageToSeller = order.buyer_message;
             isExpress = false;

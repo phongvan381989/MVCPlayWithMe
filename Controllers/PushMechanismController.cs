@@ -622,7 +622,7 @@ namespace MVCPlayWithMe.Controllers
                         // TODO: Implement TikTok order detail fetch and invoice generation
                         var orderDetail = await TikTokShopOrderAPI.TikTokGetOrderDetailAsync(orderStatusPush.order_id);
                         CommonOrder commonOrder = new CommonOrder(orderDetail);
-                        //await TikTokMySql.TikTokGetMappingOfCommonOrderConnectOutAsync(commonOrder, conn);
+                        await TikTokMySql.TikTokGetMappingOfCommonOrderConnectOutAsync(commonOrder, conn);
                         await CommonCassoInvoiceAPI.IssueInvoiceBackground(commonOrder, conn);
                     }
                 }

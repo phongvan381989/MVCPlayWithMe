@@ -169,7 +169,7 @@ namespace MVCPlayWithMe.OpenPlatform.Model.CassoInvoiceApp
                         ? order.list_model_discounted_price[i] : 0;
 
                     string unitOfMeasure = "Cuốn";
-                    if (order.listMapping[i] != null )
+                    if (order.listMapping.Count > 0) // Đảm bảo đã lấy mapping trước đó
                     {
                         if (order.listMapping[i].Count > 1)
                         {
