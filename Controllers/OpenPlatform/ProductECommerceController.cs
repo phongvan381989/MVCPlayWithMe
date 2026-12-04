@@ -1155,7 +1155,7 @@ namespace MVCPlayWithMe.Controllers.OpenPlatform
             {
                 await conn.OpenAsync();
                 {
-                    commonOrder = await CommonProductSupporting.GetOrderDetail(ecommerce, orderCode, conn);
+                    commonOrder = await CommonProductSupporting.GetOrderDetailIncludeDiscount(ecommerce, orderCode, conn);
                 }
             }
 

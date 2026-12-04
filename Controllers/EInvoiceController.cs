@@ -174,7 +174,7 @@ namespace MVCPlayWithMe.Controllers
                     foreach (var einvoice in einvoices)
                     {
                         
-                        var commonOrder = await CommonProductSupporting.GetOrderDetail(
+                        var commonOrder = await CommonProductSupporting.GetOrderDetailIncludeDiscount(
                             Common.GetStringFromEECommerceType((Common.EECommerceType)einvoice.ECommmerce), einvoice.Code, conn);
                         if(commonOrder != null)
                         {

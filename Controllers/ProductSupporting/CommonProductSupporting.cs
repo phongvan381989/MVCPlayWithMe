@@ -6,6 +6,7 @@ using MVCPlayWithMe.OpenPlatform;
 using MVCPlayWithMe.OpenPlatform.API.LazadaAPI;
 using MVCPlayWithMe.OpenPlatform.API.ShopeeAPI.ShopeeCreateProduct;
 using MVCPlayWithMe.OpenPlatform.API.ShopeeAPI.ShopeeOrder;
+using MVCPlayWithMe.OpenPlatform.API.ShopeeAPI.ShopeePayment;
 using MVCPlayWithMe.OpenPlatform.API.TikiAPI.Order;
 using MVCPlayWithMe.OpenPlatform.API.TikTokShopAPI;
 using MVCPlayWithMe.OpenPlatform.Model;
@@ -13,6 +14,7 @@ using MVCPlayWithMe.OpenPlatform.Model.LazadaApp.LazadaOrder;
 using MVCPlayWithMe.OpenPlatform.Model.LazadaApp.LazadaProduct;
 using MVCPlayWithMe.OpenPlatform.Model.ShopeeApp.ShopeeCreateProduct;
 using MVCPlayWithMe.OpenPlatform.Model.ShopeeApp.ShopeeOrder;
+using MVCPlayWithMe.OpenPlatform.Model.ShopeeApp.ShopeePayment;
 using MVCPlayWithMe.OpenPlatform.Model.ShopeeApp.ShopeeProduct;
 using MVCPlayWithMe.OpenPlatform.Model.TikiApp.Order;
 using MVCPlayWithMe.OpenPlatform.Model.TikiApp.Product;
@@ -587,8 +589,8 @@ namespace MVCPlayWithMe.Controllers.ProductSupporting
             return sale_price;
         }
 
-        // Lấy thông tin gồm cả mapping
-        public static async Task<CommonOrder> GetOrderDetail(string ecommerce,
+        // Lấy thông tin gồm cả mapping, giảm giá
+        public static async Task<CommonOrder> GetOrderDetailIncludeDiscount(string ecommerce,
             string orderCode, MySqlConnection conn)
         {
             CommonOrder commonOrder = null;
@@ -600,10 +602,9 @@ namespace MVCPlayWithMe.Controllers.ProductSupporting
                     ShopeeOrderDetail shopeeOrderDetail =
                     await ShopeeGetOrderDetail.ShopeeOrderGetOrderDetailFromOrderSNAsync(orderCode);
 
-                    if (shopeeOrderDetail != null)
-                    {
-                        commonOrder = new CommonOrder(shopeeOrderDetail);
-                    }
+                    // Lấy thông tin thanh toán chi tiết
+                    ShopeeEscrowDetail shopeeEscrowDetail = await ShopeeGetEscrowDetail.ShopeePaymentGetEscrowDetailAsync(orderCode);
+                    commonOrder.SetShopeeEscrowDetail(shopeeEscrowDetail);
                 }
                 else if (ecommerce == Common.eLazada)
                 {

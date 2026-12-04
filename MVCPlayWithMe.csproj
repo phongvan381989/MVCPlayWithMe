@@ -435,6 +435,12 @@
     <Compile Include="OpenPlatform\API\ShopeeAPI\ShopeeOrder\ShopeeGetBookingDetail.cs" />
     <Compile Include="OpenPlatform\API\ShopeeAPI\ShopeeOrder\ShopeeGetBookingList.cs" />
     <Compile Include="OpenPlatform\API\ShopeeAPI\ShopeeOrder\ShopeeGetOrderDetail.cs" />
+    <Compile Include="OpenPlatform\API\ShopeeAPI\ShopeePayment\ShopeeGetEscrowDetail.cs" />
+    <Compile Include="OpenPlatform\Model\ShopeeApp\ShopeePayment\ShopeeGetEscrowDetailResponseHTTP.cs" />
+    <Compile Include="OpenPlatform\API\ShopeeAPI\ShopeeDiscount\ShopeeGetDiscount.cs" />
+    <Compile Include="OpenPlatform\Model\ShopeeApp\ShopeeDiscount\ShopeeGetDiscountResponseHTTP.cs" />
+    <Compile Include="OpenPlatform\API\ShopeeAPI\ShopeeVoucher\ShopeeGetVoucher.cs" />
+    <Compile Include="OpenPlatform\Model\ShopeeApp\ShopeeVoucher\ShopeeGetVoucherResponseHTTP.cs" />
     <Compile Include="OpenPlatform\API\ShopeeAPI\ShopeeOrder\ShopeeGetOrderList.cs" />
     <Compile Include="OpenPlatform\API\ShopeeAPI\ShopeeProduct\ShopeeGetItemBaseInfo.cs" />
     <Compile Include="OpenPlatform\API\ShopeeAPI\ShopeeProduct\ShopeeGetItemList.cs" />

@@ -4,6 +4,7 @@ using MVCPlayWithMe.Models;
 using MVCPlayWithMe.Models.Order;
 using MVCPlayWithMe.OpenPlatform.Model.LazadaApp.LazadaOrder;
 using MVCPlayWithMe.OpenPlatform.Model.ShopeeApp.ShopeeOrder;
+using MVCPlayWithMe.OpenPlatform.Model.ShopeeApp.ShopeePayment;
 using MVCPlayWithMe.OpenPlatform.Model.TikiApp.Order;
 using MVCPlayWithMe.OpenPlatform.Model.TikTokApp.TikTokOrder;
 using System;
@@ -175,8 +176,8 @@ namespace MVCPlayWithMe.OpenPlatform.Model
                 listItemName.Add(e.product.name);
                 listModelName.Add("");
 
-                list_model_discounted_price.Add((float)e.invoice.price);// Cần check lại
-                list_model_original_price.Add((float)e.price); // Cần check lại
+                list_model_discounted_price.Add((float)e.invoice.price);
+                list_model_original_price.Add((float)e.price);
             }
             created_at = order.created_at;
             update_time = order.updated_at;
@@ -229,6 +230,67 @@ namespace MVCPlayWithMe.OpenPlatform.Model
             }
         }
 
+        // ShopeeEscrowDetail chứa chi tiết thông tin thanh toán của đơn hàng, phục vụ xuất hóa đơn
+        public CommonOrder(ShopeeEscrowDetail order)
+        {
+            ecommerceName = Common.eShopee;
+
+            id = -1;
+            code = order.order_sn;
+            isBooking = false;
+            //bookingCode = string.Empty;
+            // Lấy mã vận đơn
+            //shipCode = string.Empty;
+            //status = order.order_status;
+            //messageToSeller = order.message_to_seller;
+
+            //isExpress = CommonOpenPlatform.IsShopeeExpress(order.checkout_shipping_carrier);
+            //created_at = Common.GetDateFromTimestamp(order.create_time);
+            //update_time = Common.GetDateFromTimestamp(order.update_time);
+
+            listItemId = new List<long>();
+            listModelId = new List<long>();
+            listThumbnail = new List<string>();
+            listQuantity = new List<long>();
+
+            listItemName = new List<string>();
+            listModelName = new List<string>();
+            listMapping = new List<List<Mapping>>();
+
+            list_model_discounted_price = new List<float>();
+            list_model_original_price = new List<float>();
+
+            foreach (var e in order.order_income.items)
+            {
+                listItemId.Add(e.item_id);
+                listModelId.Add(e.model_id);
+                //listThumbnail.Add(e.image_info.image_url);
+                listQuantity.Add(e.quantity_purchased);
+
+                listItemName.Add(e.item_name);
+                listModelName.Add(e.model_name);
+
+                list_model_discounted_price.Add((float)(e.discounted_price - e.discount_from_voucher_seller));
+                list_model_original_price.Add((float)e.original_price);
+            }
+        }
+
+        public void SetShopeeEscrowDetail(ShopeeEscrowDetail order)
+        {
+            if (order == null)
+            {
+                return;
+            }
+            foreach (var e in order.order_income.items)
+            {
+                int index = listItemId.FindIndex(x => x == e.item_id);
+                if (index >= 0)
+                {
+                    list_model_discounted_price[index] = list_model_discounted_price[index] -(float)e.discount_from_voucher_seller;
+                }
+            }
+        }
+
         // Đơn hàng đặc biệt vì không có mã đơn hàng, chứa dữ liệu của booking, và danh sách sản phẩm
         public CommonOrder(ShopeeBookingDetail booking)
         {
@@ -255,6 +317,7 @@ namespace MVCPlayWithMe.OpenPlatform.Model
 
             list_model_discounted_price = new List<float>();
             list_model_original_price = new List<float>();
+
 
             foreach (ShopeeGetBookingDetailItem e in booking.item_list)
             {
@@ -333,7 +396,7 @@ namespace MVCPlayWithMe.OpenPlatform.Model
                     listModelName.Add(e.GetVariationName());
 
                     list_model_discounted_price.Add(e.item_price);// Cần check lại
-                    list_model_original_price.Add(e.paid_price); 
+                    list_model_original_price.Add(e.paid_price);
                 }
             }
         }
@@ -358,6 +421,7 @@ namespace MVCPlayWithMe.OpenPlatform.Model
             listMapping = new List<List<Mapping>>();
             list_model_discounted_price = new List<float>();
             list_model_original_price = new List<float>();
+
             foreach (TikTokOrderLineItem e in order.line_items)
             {
                 // Gộp sản phẩm giống nhau, vì TikTok trả về nhiều dòng cho cùng 1 sản phẩm
@@ -388,8 +452,11 @@ namespace MVCPlayWithMe.OpenPlatform.Model
 
                     listItemName.Add(e.product_name);
                     listModelName.Add(e.sku_name);
-                    list_model_discounted_price.Add((float)Common.ConvertStringToFloat(e.sale_price));
-                    list_model_original_price.Add((float)Common.ConvertStringToFloat(e.original_price));
+                    float original_price = (float)Common.ConvertStringToFloat(e.original_price);
+                    float seller_discount = (float)Common.ConvertStringToFloat(e.seller_discount);
+
+                    list_model_discounted_price.Add(original_price - seller_discount);
+                    list_model_original_price.Add(original_price);
                 }
             }
         }
@@ -422,6 +489,7 @@ namespace MVCPlayWithMe.OpenPlatform.Model
             listMapping = new List<List<Mapping>>();
             list_model_discounted_price = new List<float>();
             list_model_original_price = new List<float>();
+
             foreach (OrderDetail e in order.lsOrderDetail)
             {
                 listItemId.Add(e.sanPhamId);

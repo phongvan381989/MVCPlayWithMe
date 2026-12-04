@@ -10,8 +10,11 @@ using MVCPlayWithMe.OpenPlatform.API.CassoInvoiceAPI;
 using MVCPlayWithMe.OpenPlatform.API.LazadaAPI;
 using MVCPlayWithMe.OpenPlatform.API.ShopeeAPI;
 using MVCPlayWithMe.OpenPlatform.API.ShopeeAPI.ShopeeCreateProduct;
+using MVCPlayWithMe.OpenPlatform.API.ShopeeAPI.ShopeeDiscount;
 using MVCPlayWithMe.OpenPlatform.API.ShopeeAPI.ShopeeOrder;
+using MVCPlayWithMe.OpenPlatform.API.ShopeeAPI.ShopeePayment;
 using MVCPlayWithMe.OpenPlatform.API.ShopeeAPI.ShopeeProduct;
+using MVCPlayWithMe.OpenPlatform.API.ShopeeAPI.ShopeeVoucher;
 using MVCPlayWithMe.OpenPlatform.API.TikiAPI;
 using MVCPlayWithMe.OpenPlatform.API.TikiAPI.Category;
 using MVCPlayWithMe.OpenPlatform.API.TikiAPI.Event;
@@ -22,8 +25,11 @@ using MVCPlayWithMe.OpenPlatform.Model.CassoInvoiceApp;
 using MVCPlayWithMe.OpenPlatform.Model.LazadaApp.LazadaOrder;
 using MVCPlayWithMe.OpenPlatform.Model.LazadaApp.LazadaProduct;
 using MVCPlayWithMe.OpenPlatform.Model.ShopeeApp.ShopeeCreateProduct;
+using MVCPlayWithMe.OpenPlatform.Model.ShopeeApp.ShopeeDiscount;
 using MVCPlayWithMe.OpenPlatform.Model.ShopeeApp.ShopeeOrder;
+using MVCPlayWithMe.OpenPlatform.Model.ShopeeApp.ShopeePayment;
 using MVCPlayWithMe.OpenPlatform.Model.ShopeeApp.ShopeeProduct;
+using MVCPlayWithMe.OpenPlatform.Model.ShopeeApp.ShopeeVoucher;
 using MVCPlayWithMe.OpenPlatform.Model.TikiApp.Product;
 using MVCPlayWithMe.OpenPlatform.Model.TikTokApp.TikTokAuth;
 using MVCPlayWithMe.OpenPlatform.Model.TikTokApp.TikTokOrder;
@@ -806,11 +812,11 @@ namespace MVCPlayWithMe.Controllers
             //        conn);
             //}
 
-            using (MySqlConnection conn = new MySqlConnection(MyMySql.connStr))
-            {
-                await conn.OpenAsync();
-                await VBNProductSupporting.VBNGetListNeedUpdateQuantityAndUpdateAsync(conn);
-            }
+            //using (MySqlConnection conn = new MySqlConnection(MyMySql.connStr))
+            //{
+            //    await conn.OpenAsync();
+            //    await VBNProductSupporting.VBNGetListNeedUpdateQuantityAndUpdateAsync(conn);
+            //}
 
             //result = await CommonCassoInvoiceAPI.GetAndSaveAccessTokenAsync();
             //01a16e8b-96f0-7be7-ab7b-8b99b7f34083
@@ -826,7 +832,8 @@ namespace MVCPlayWithMe.Controllers
             //await TikTokShopOrderAPI.GetOrderDetailAsync("587198786900756145");
             //var tikTokProducts = await TikTokShopProductAPI.GetProductsByCreateTimeAsync(TikTokProductTimeRange.ThirtyDays);
             //var tiktokProduct = await TikTokShopProductAPI.GetProductDetailAsync("1738501933969933344");
-
+            //ShopeeDiscountDetail voucherDetail = await ShopeeGetDiscount.ShopeeDiscountGetDiscountAllAsync(473094649622782);
+            ShopeeEscrowDetail escrowDetail = await ShopeeGetEscrowDetail.ShopeePaymentGetEscrowDetailAsync("26112570NBTQWH");//("261121UPHRD1QC");
 
             return JsonConvert.SerializeObject(result);
         }

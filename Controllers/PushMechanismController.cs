@@ -7,14 +7,17 @@ using MVCPlayWithMe.OpenPlatform.API.CassoInvoiceAPI;
 using MVCPlayWithMe.OpenPlatform.API.LazadaAPI;
 using MVCPlayWithMe.OpenPlatform.API.ShopeeAPI.ShopeeLogistic;
 using MVCPlayWithMe.OpenPlatform.API.ShopeeAPI.ShopeeOrder;
+using MVCPlayWithMe.OpenPlatform.API.ShopeeAPI.ShopeePayment;
+using MVCPlayWithMe.OpenPlatform.API.TikTokShopAPI;
 using MVCPlayWithMe.OpenPlatform.Model;
 using MVCPlayWithMe.OpenPlatform.Model.LazadaApp.LazadaNotification;
 using MVCPlayWithMe.OpenPlatform.Model.LazadaApp.LazadaOrder;
 using MVCPlayWithMe.OpenPlatform.Model.ShopeeApp.ShopeeNotification;
 using MVCPlayWithMe.OpenPlatform.Model.ShopeeApp.ShopeeOrder;
+using MVCPlayWithMe.OpenPlatform.Model.ShopeeApp.ShopeePayment;
+using MVCPlayWithMe.OpenPlatform.Model.TikTokApp;
 using MVCPlayWithMe.OpenPlatform.Model.TikTokApp.TikTokNotification;
 using MVCPlayWithMe.OpenPlatform.Model.TikTokApp.TikTokOrder;
-using MVCPlayWithMe.OpenPlatform.API.TikTokShopAPI;
 using MySqlConnector;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -27,7 +30,6 @@ using System.Threading.Tasks;
 using System.Web;
 using System.Web.Mvc;
 using static MVCPlayWithMe.General.Common;
-using MVCPlayWithMe.OpenPlatform.Model.TikTokApp;
 
 namespace MVCPlayWithMe.Controllers
 {
@@ -57,8 +59,9 @@ namespace MVCPlayWithMe.Controllers
                     // Xuất hóa đơn tự động chỉ cho đơn MỚI (tránh duplicate khi sàn gửi notification trùng)
                     if (isNewOrder)
                     {
-                        ShopeeOrderDetail shopeeOrderDetail = await ShopeeGetOrderDetail.ShopeeOrderGetOrderDetailFromOrderSNAsync(orderStatusPush.ordersn);
-                        CommonOrder commonOrder = new CommonOrder(shopeeOrderDetail);
+                        //ShopeeOrderDetail shopeeOrderDetail = await ShopeeGetOrderDetail.ShopeeOrderGetOrderDetailFromOrderSNAsync(orderStatusPush.ordersn);
+                        ShopeeEscrowDetail escrowDetail = await ShopeeGetEscrowDetail.ShopeePaymentGetEscrowDetailAsync(orderStatusPush.ordersn);
+                        CommonOrder commonOrder = new CommonOrder(escrowDetail);
                         await ShopeeMySql.ShopeeGetMappingOfCommonOrderConnectOutAsync(commonOrder, conn);
                         await CommonCassoInvoiceAPI.IssueInvoiceBackground(commonOrder, conn);
                     }
