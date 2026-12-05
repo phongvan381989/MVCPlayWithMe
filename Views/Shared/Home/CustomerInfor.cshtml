@@ -14,15 +14,13 @@
                     </div>
                 </div>
                 <div class="modal-province">
-                    <select name="provinces" id="province" onchange="ChangeProvince()" onfocus="GetFocus(this)">
-                        <option value="" disabled selected>Tỉnh/Thành phố</option>
-                    </select>
-                    <select name="subdistricts" id="subdistrict" onchange="ChangeSubDistrict()" onfocus="GetFocus(this)">
-                        <option value="" disabled selected>Phường/Xã</option>
-                    </select>
+                    <input type="text" name="provinces" id="province" list="province-list" placeholder="Tỉnh/Thành phố" autocomplete="off" maxlength="64" onchange="ChangeProvince()" onfocus="GetFocus(this)" />
+                    <datalist id="province-list"></datalist>
+                    <input type="text" name="subdistricts" id="subdistrict" list="subdistrict-list" placeholder="Phường/Xã" autocomplete="off" maxlength="64" onchange="ChangeSubDistrict()" onfocus="GetFocus(this)" />
+                    <datalist id="subdistrict-list"></datalist>
                 </div>
                 <div class="modal-detail">
-                    <textarea spellcheck="false" id="detail-subdistrict" rows="2" placeholder="Địa chỉ cụ thể" autocomplete="on" maxlength="128" onfocus="GetFocus(this)"></textarea>
+                    <textarea spellcheck="false" id="detail-subdistrict" rows="4" placeholder="Địa chỉ cụ thể" autocomplete="on" maxlength="128" onfocus="GetFocus(this)"></textarea>
                 </div>
                 <div class="modal-default">
                     <input id="check-default" type="checkbox">

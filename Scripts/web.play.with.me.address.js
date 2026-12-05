@@ -11,15 +11,27 @@ const ADDRESS_CACHE_CONFIG = {
 function AddProvince() {
     if (administrativeAddressObject == null)
         return;
-    let ele = document.getElementById("province");
+    let list = document.getElementById("province-list");
     let length = administrativeAddressObject.length;
 
     for (let i = 0; i < length; i++) {
         let option = document.createElement("option");
         option.value = administrativeAddressObject[i].province;
-        option.text = administrativeAddressObject[i].province;
-        ele.appendChild(option);
+        list.appendChild(option);
     }
+}
+
+// So sánh tên địa giới: bỏ khoảng trắng thừa, không phân biệt hoa thường, đồng nhất unicode dựng sẵn/tổ hợp
+function NormalizeAddressName(name) {
+    return (name || "").normalize("NFC").trim().replace(/s+/g, " ").toLowerCase();
+}
+
+// Trả về null nếu người dùng nhập tỉnh chưa có trong danh sách
+function FindProvince(name) {
+    if (administrativeAddressObject == null)
+        return null;
+    let key = NormalizeAddressName(name);
+    return administrativeAddressObject.find(e => NormalizeAddressName(e.province) === key) || null;
 }
 
 // Lấy data từ localStorage (nếu version khớp)
@@ -90,43 +102,48 @@ async function GetAdministrativeAddress() {
     return addresses;
 }
 
-// Thay đổi tỉnh, add xã tương ứng vào select tag
+// Thay đổi tỉnh, add xã tương ứng vào datalist
 function AddSubDistrict() {
-    let provinceEle = document.getElementById("province");
-    if (provinceEle.selectedIndex == 0 || provinceEle.selectedIndex == -1) {
+    let province = FindProvince(document.getElementById("province").value);
+    if (province == null)
         return;
-    }
 
-    let subdistrictEle = document.getElementById("subdistrict");
-    // Trừ 1 vì option đầu là cấp độ: tỉnh, huyện, xã
-    let subdistricts = administrativeAddressObject[provinceEle.selectedIndex - 1].subdistricts;
-
-    let length = subdistricts.length;
+    let list = document.getElementById("subdistrict-list");
+    let length = province.subdistricts.length;
     for (let i = 0; i < length; i++) {
         let option = document.createElement("option");
-        option.value = subdistricts[i];
-        option.text = subdistricts[i];
-        subdistrictEle.appendChild(option);
+        option.value = province.subdistricts[i];
+        list.appendChild(option);
     }
 }
 
 function DeleteSubDistrict() {
-    let subdistrictEle = document.getElementById("subdistrict");
-    for (let i = subdistrictEle.length - 1; i > 0; i--) {
-        subdistrictEle.remove(i);
-    }
-    subdistrictEle.selectedIndex = 0;
+    document.getElementById("subdistrict-list").replaceChildren();
+    document.getElementById("subdistrict").value = "";
 
     // Xóa detail-subdistrict
     document.getElementById("detail-subdistrict").value = "";
 }
 
 function ChangeProvince() {
+    let ele = document.getElementById("province");
+    let province = FindProvince(ele.value);
+    // Gõ khớp với danh sách thì lấy đúng tên chuẩn, ngược lại giữ giá trị người dùng nhập
+    ele.value = province != null ? province.province : ele.value.trim();
+
     DeleteSubDistrict();
     AddSubDistrict();
 }
 
 function ChangeSubDistrict() {
+    // let ele = document.getElementById("subdistrict");
+    // let key = NormalizeAddressName(ele.value);
+    // let province = FindProvince(document.getElementById("province").value);
+    // let matched = province != null
+    //     ? province.subdistricts.find(e => NormalizeAddressName(e) === key)
+    //     : undefined;
+    // ele.value = matched !== undefined ? matched : ele.value.trim();
+
     // Xóa detail-subdistrict
     document.getElementById("detail-subdistrict").value = "";
 }
@@ -143,10 +160,8 @@ function RefreshModalCustomerInfor() {
     // Set giá trị input về ban đầu
     document.getElementById("customer-name").value = "";
     document.getElementById("phone-number").value = "";
-    document.getElementById("province").selectedIndex = 0;
-
-    document.getElementById("subdistrict").selectedIndex = 0;
-    document.getElementById("detail-subdistrict").value = "";
+    document.getElementById("province").value = "";
+    DeleteSubDistrict();
     document.getElementById("check-default").checked = false;
 
 }
@@ -202,13 +217,13 @@ function ValidCustomerInforInput() {
     }
 
     // Check tỉnh
-    if (document.getElementById("province").selectedIndex < 1) {
+    if (isEmptyOrSpaces(document.getElementById("province").value)) {
         document.getElementById("province").style.border = "1px solid red";
         isOk = false;
     }
 
     // Check xã
-    if (document.getElementById("subdistrict").selectedIndex < 1) {
+    if (isEmptyOrSpaces(document.getElementById("subdistrict").value)) {
         document.getElementById("subdistrict").style.border = "1px solid red";
         isOk = false;
     }
@@ -230,8 +245,8 @@ function CreateAddressObjFromInput() {
     let obj = new objCustomerAddressInforFromInput(
         document.getElementById("customer-name").value,
         document.getElementById("phone-number").value,
-        document.getElementById("province").value,
-        document.getElementById("subdistrict").value,
+        document.getElementById("province").value.trim(),
+        document.getElementById("subdistrict").value.trim(),
         document.getElementById("detail-subdistrict").value,
         isDefault
     );
