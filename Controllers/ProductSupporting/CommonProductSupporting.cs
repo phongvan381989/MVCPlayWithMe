@@ -601,6 +601,7 @@ namespace MVCPlayWithMe.Controllers.ProductSupporting
                     // Lấy mã đơn hàng từ DB dựa vào tham số mã đơn hàng hoặc mã vận đơn
                     ShopeeOrderDetail shopeeOrderDetail =
                     await ShopeeGetOrderDetail.ShopeeOrderGetOrderDetailFromOrderSNAsync(orderCode);
+                    commonOrder = new CommonOrder(shopeeOrderDetail);
 
                     // Lấy thông tin thanh toán chi tiết
                     ShopeeEscrowDetail shopeeEscrowDetail = await ShopeeGetEscrowDetail.ShopeePaymentGetEscrowDetailAsync(orderCode);
