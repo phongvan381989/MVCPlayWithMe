@@ -1748,6 +1748,7 @@ namespace MVCPlayWithMe.Controllers
 
         /// <summary>
         /// Thực hiện tất cả 5 bước trong 1 action: Chép ảnh + Tính giá + Lấy Alt Text + Đổi tên + Trạng thái
+        /// NOTE: Tạm thời bỏ qua bước lấy alt text, đổi tên vì gọi API tốn tiền
         /// </summary>
         [HttpPost]
         public async Task<string> DoAllTasksInOneClick(string sanPhamName, int sanPhamBanId,
@@ -1788,55 +1789,58 @@ namespace MVCPlayWithMe.Controllers
                     return JsonConvert.SerializeObject(result);
                 }
 
-                // ==================== TASK 3: Lấy Alt Text ====================
+                Boolean hasMoney = false;
+                if (hasMoney)
                 {
-                    var mediaList = await SanPhamMediaMySql.GetListBySanPhamIdAsync(sanPhamId);
-                    var imageItems = mediaList.Where(m => m.MediaType == "image").ToList();
+                    // ==================== TASK 3: Lấy Alt Text ====================
+                    {
+                        var mediaList = await SanPhamMediaMySql.GetListBySanPhamIdAsync(sanPhamId);
+                        var imageItems = mediaList.Where(m => m.MediaType == "image").ToList();
 
-                    if (imageItems.Count == 0)
-                    {
-                        result.State = EMySqlResultState.EMPTY;
-                        result.Message = "Media trống";
-                        return JsonConvert.SerializeObject(result);
-                    }
-                    else
-                    {
-                        var sanPham = await SanPhamMySql.GetByIdAsync(sanPhamId);
-                        if(sanPham.Status == ESanPhamStatus.NGUNG_KINH_DOANH)
+                        if (imageItems.Count == 0)
                         {
-                            result.State = EMySqlResultState.INVALID;
-                            result.Message = "Sản phẩm ngừng kinh doanh";
+                            result.State = EMySqlResultState.EMPTY;
+                            result.Message = "Media trống";
                             return JsonConvert.SerializeObject(result);
                         }
+                        else
                         {
-                            string publisherName = sanPham.PublishingCompany;
-                            string bookFormat = sanPham.HardCover == ESanPhamCoverType.BIA_CUNG ? "bìa cứng" : "bìa mềm";
-                            string apiKey = System.Configuration.ConfigurationManager.AppSettings["ClaudeAIAPIKey"];
-
-                            foreach (var c in imageItems)
+                            var sanPham = await SanPhamMySql.GetByIdAsync(sanPhamId);
+                            if (sanPham.Status == ESanPhamStatus.NGUNG_KINH_DOANH)
                             {
-                                BookImageType bookImageType = BookImageType.Cover;
-                                if(c.DisplayOrder != 0)
-                                {
-                                    bookImageType = BookImageType.InsidePage;
-                                }
+                                result.State = EMySqlResultState.INVALID;
+                                result.Message = "Sản phẩm ngừng kinh doanh";
+                                return JsonConvert.SerializeObject(result);
+                            }
+                            {
+                                string publisherName = sanPham.PublishingCompany;
+                                string bookFormat = sanPham.HardCover == ESanPhamCoverType.BIA_CUNG ? "bìa cứng" : "bìa mềm";
+                                string apiKey = System.Configuration.ConfigurationManager.AppSettings["ClaudeAIAPIKey"];
 
-                                // Lấy altext lỗi vẫn tiếp tục
-                                await GenerateImageAltTextCore(sanPhamId,
-                                    c.FileName, bookImageType, sanPham, apiKey);
+                                foreach (var c in imageItems)
+                                {
+                                    BookImageType bookImageType = BookImageType.Cover;
+                                    if (c.DisplayOrder != 0)
+                                    {
+                                        bookImageType = BookImageType.InsidePage;
+                                    }
+
+                                    // Lấy altext lỗi vẫn tiếp tục
+                                    await GenerateImageAltTextCore(sanPhamId,
+                                        c.FileName, bookImageType, sanPham, apiKey);
+                                }
                             }
                         }
                     }
-                }
 
 
-                // ==================== TASK 4: Đổi Tên Ảnh ====================
-                {
-                    var mediaList = await SanPhamMediaMySql.GetListBySanPhamIdAsync(sanPhamId);
-                    var imageItems = mediaList.Where(m => m.MediaType == "image").ToList();
-
-                    foreach (var media in imageItems)
+                    // ==================== TASK 4: Đổi Tên Ảnh ====================
                     {
+                        var mediaList = await SanPhamMediaMySql.GetListBySanPhamIdAsync(sanPhamId);
+                        var imageItems = mediaList.Where(m => m.MediaType == "image").ToList();
+
+                        foreach (var media in imageItems)
+                        {
                             string fileName = media.FileName;
                             string oldNameWithoutExt = Path.GetFileNameWithoutExtension(fileName);
                             string newNameWithoutExt = null;
@@ -1878,8 +1882,9 @@ namespace MVCPlayWithMe.Controllers
                                 continue;
 
                             await RenameMediaCore(sanPhamBanId, fileName, newNameWithoutExt);
-                    }
+                        }
 
+                    }
                 }
 
                 // ==================== TASK 5: Cập nhật Status = 0 (Đang kinh doanh) ====================
