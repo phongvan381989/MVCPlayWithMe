@@ -154,6 +154,10 @@ namespace MVCPlayWithMe.Controllers.OpenPlatform
                     {
                         await TikTokProductSupporting.TikTokUpdateQuantityAll(conn);
                     }
+                    else if (eType == Common.ePlayWithMe)
+                    {
+                        await VBNProductSupporting.VBNUpdateQuantityAllAsync(conn);
+                    }
                     else
                     {
                         result.State = EMySqlResultState.PENDING;

@@ -2705,6 +2705,25 @@ namespace MVCPlayWithMe.Models.ProductModel
             catch (Exception ex) { MyLogger.GetInstance().Warn(ex.ToString()); }
         }
 
+        public static async Task UpdateZeroStatusAllOfNeedUpdateQuantityAsync(
+            EECommerceType eECommerceType,
+            MySqlConnection conn)
+        {
+            string eName = GetNameOfColumntbNeedUpdate(eECommerceType);
+            try
+            {
+                // Build IN clause: ProductId IN (1,2,3,...)
+                string sql = $"UPDATE tbNeedUpdateQuantity SET {eName} = 0";
+
+                using (MySqlCommand cmd = new MySqlCommand(sql, conn))
+                {
+                    cmd.CommandType = CommandType.Text;
+                    await cmd.ExecuteNonQueryAsync();
+                }
+            }
+            catch (Exception ex) { MyLogger.GetInstance().Warn(ex.ToString()); }
+        }
+
         public static async Task UpdateZeroStatusOfNeedUpdatePriceConnectOutAsync(
             List<int> listProId,
             EECommerceType eECommerceType,

@@ -2383,6 +2383,20 @@ function OpenComboUpdatePage() {
     window.open('/Combo/UpdateDelete?id=' + comboId, '_blank');
 }
 
+/**
+ * Mở trang thông tin combo của sản phẩm trong tab mới
+ */
+function ComboOfSanPhamPage() {
+    const comboId = GetDataIdFromComboDatalist(document.getElementById('combo-id').value) || -1;
+
+    if (comboId === -1) {
+        CreateMustClickOkModal('Sản phẩm không thuộc combo nào hoặc không lấy được thông tin combo.');
+        return;
+    }
+
+    window.open('/Combo/UpdateDelete?id=' + comboId, '_blank');
+}
+
 async function CreateNewComboProduct() {
     // Lấy comboId
     const comboId = GetDataIdFromComboDatalist(document.getElementById('combo-id').value) || -1;

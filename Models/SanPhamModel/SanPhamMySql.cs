@@ -1489,6 +1489,24 @@ namespace MVCPlayWithMe.Models.SanPhamModel
             return listSP;
         }
 
+        public static async Task<List<SanPham>> GetListUpdateQuantityAllConnectOutAsync(MySqlConnection conn)
+        {
+            List<SanPham> listSP = new List<SanPham>();
+            try
+            {
+                using (MySqlCommand cmd = new MySqlCommand("sp_tbSanPham_Get_Update_Quantity_All", conn))
+                {
+                    cmd.CommandType = CommandType.StoredProcedure;
+                    await SanPhamReadBasicRow(listSP, cmd);
+                }
+            }
+            catch (Exception ex)
+            {
+                MyLogger.GetInstance().Warn(ex.ToString());
+            }
+            return listSP;
+        }
+
         /// <summary>
         /// Cập nhật tồn kho (Quantity) cho nhiều sản phẩm - Không dùng transaction
         /// </summary>

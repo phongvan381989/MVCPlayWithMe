@@ -58,6 +58,16 @@ namespace MVCPlayWithMe.Controllers.ProductSupporting
             }
         }
 
+        // Cập nhật số lượng tất cả sản phẩm có mapping
+        public static async Task VBNUpdateQuantityAllAsync(MySqlConnection conn)
+        {
+                List<SanPham> listSP = await SanPhamMySql.GetListUpdateQuantityAllConnectOutAsync(conn);
+
+                List<SanPham> failedSPs = await SanPhamMySql.BulkUpdateQuantityAsync(conn, listSP);
+
+                await ProductMySql.UpdateZeroStatusAllOfNeedUpdateQuantityAsync(EECommerceType.PLAY_WITH_ME, conn);
+        }
+
         // Cập nhật số lượng sản phẩm của 1 model từ itemId, modelId
         public static async Task<MySqlResultState> VBNUpdateQuantityOfOneItemModelAsync(int spId,
             MySqlConnection conn)
