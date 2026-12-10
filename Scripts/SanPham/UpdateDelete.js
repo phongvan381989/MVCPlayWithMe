@@ -35,6 +35,8 @@ const fieldMapping = {
     'SEOKeyword': 'sp-seo-keyword'
 };
 
+let currentSanPham;
+
 // Load dữ liệu sản phẩm khi trang load
 window.onload = async function () {
     // Thêm nút "Cập nhật" vào tất cả các input chưa có
@@ -147,58 +149,58 @@ function GetNameFromDatalistById(datalistId, id) {
 async function LoadSanPhamData() {
     try {
         const resultText = await PostJSON('/SanPham/GetSanPhamFromId', { id: sanPhamId });
-        const sanPham = JSON.parse(resultText);
+        currentSanPham = JSON.parse(resultText);
 
-        if (sanPham) {
-            document.getElementById('sp-code').value = sanPham.Code || '';
-            document.getElementById('sp-barcode').value = sanPham.Barcode || '';
-            document.getElementById('sp-name').value = sanPham.Name || '';
-            document.getElementById('sp-short-name').value = sanPham.ShortName || '';
+        if (currentSanPham) {
+            document.getElementById('sp-code').value = currentSanPham.Code || '';
+            document.getElementById('sp-barcode').value = currentSanPham.Barcode || '';
+            document.getElementById('sp-name').value = currentSanPham.Name || '';
+            document.getElementById('sp-short-name').value = currentSanPham.ShortName || '';
 
             // Set datalist values từ ID
-            document.getElementById('combo-id').value = GetNameFromDatalistById('list-combo', sanPham.ComboId);
-            document.getElementById('category-id').value = GetNameFromDatalistById('list-category', sanPham.CategoryId);
+            document.getElementById('combo-id').value = GetNameFromDatalistById('list-combo', currentSanPham.ComboId);
+            document.getElementById('category-id').value = GetNameFromDatalistById('list-category', currentSanPham.CategoryId);
 
-            document.getElementById('sp-book-cover-price').value = sanPham.BookCoverPrice || 0;
-            document.getElementById('author-id').value = sanPham.Author || '';
-            document.getElementById('translator-id').value = sanPham.Translator || '';
+            document.getElementById('sp-book-cover-price').value = currentSanPham.BookCoverPrice || 0;
+            document.getElementById('author-id').value = currentSanPham.Author || '';
+            document.getElementById('translator-id').value = currentSanPham.Translator || '';
 
             // Set publisher datalist value từ ID
-            document.getElementById('publisher-id').value = GetNameFromDatalistById('list-Publisher', sanPham.PublisherId);
-            document.getElementById('publishing-company-id').value = sanPham.PublishingCompany || '';
-            document.getElementById('sp-publishing-time').value = (sanPham.PublishingTime && sanPham.PublishingTime !== -1) ? sanPham.PublishingTime : '';
-            document.getElementById('sp-product-long').value = sanPham.ProductLong || '';
-            document.getElementById('sp-product-wide').value = sanPham.ProductWide || '';
-            document.getElementById('sp-product-high').value = sanPham.ProductHigh || '';
-            document.getElementById('sp-product-weight').value = sanPham.ProductWeight || '';
-            document.getElementById('sp-position-warehouse').value = sanPham.PositionInWarehouse || '';
-            document.getElementById('sp-hard-cover').value = (sanPham.HardCover !== null && sanPham.HardCover !== -1) ? sanPham.HardCover : '';
-            document.getElementById('sp-min-age').value = (sanPham.MinAge !== null && sanPham.MinAge !== -1) ? sanPham.MinAge : '';
-            document.getElementById('sp-max-age').value = (sanPham.MaxAge !== null && sanPham.MaxAge !== -1) ? sanPham.MaxAge : '';
-            document.getElementById('sp-parent-id').value = (sanPham.ParentId && sanPham.ParentId !== -1) ? sanPham.ParentId : '';
-            document.getElementById('sp-republish').value = (sanPham.Republish && sanPham.Republish !== -1) ? sanPham.Republish : '';
-            document.getElementById('sp-detail').value = sanPham.Detail || '';
-            document.getElementById('sp-status').value = sanPham.Status ?? 0;
-            document.getElementById('sp-quantity').value = sanPham.Quantity ?? 0;
-            document.getElementById('sp-page-number').value = (sanPham.PageNumber && sanPham.PageNumber !== -1) ? sanPham.PageNumber : '';
-            document.getElementById('sp-discount').value = sanPham.Discount || '';
-            document.getElementById('sp-sale-price').value = sanPham.SalePrice || 0;
-            document.getElementById('sp-language').value = sanPham.Language || '';
-            if (sanPham.Date) {
-                const date = new Date(sanPham.Date);
+            document.getElementById('publisher-id').value = GetNameFromDatalistById('list-Publisher', currentSanPham.PublisherId);
+            document.getElementById('publishing-company-id').value = currentSanPham.PublishingCompany || '';
+            document.getElementById('sp-publishing-time').value = (currentSanPham.PublishingTime && currentSanPham.PublishingTime !== -1) ? currentSanPham.PublishingTime : '';
+            document.getElementById('sp-product-long').value = currentSanPham.ProductLong || '';
+            document.getElementById('sp-product-wide').value = currentSanPham.ProductWide || '';
+            document.getElementById('sp-product-high').value = currentSanPham.ProductHigh || '';
+            document.getElementById('sp-product-weight').value = currentSanPham.ProductWeight || '';
+            document.getElementById('sp-position-warehouse').value = currentSanPham.PositionInWarehouse || '';
+            document.getElementById('sp-hard-cover').value = (currentSanPham.HardCover !== null && currentSanPham.HardCover !== -1) ? currentSanPham.HardCover : '';
+            document.getElementById('sp-min-age').value = (currentSanPham.MinAge !== null && currentSanPham.MinAge !== -1) ? currentSanPham.MinAge : '';
+            document.getElementById('sp-max-age').value = (currentSanPham.MaxAge !== null && currentSanPham.MaxAge !== -1) ? currentSanPham.MaxAge : '';
+            document.getElementById('sp-parent-id').value = (currentSanPham.ParentId && currentSanPham.ParentId !== -1) ? currentSanPham.ParentId : '';
+            document.getElementById('sp-republish').value = (currentSanPham.Republish && currentSanPham.Republish !== -1) ? currentSanPham.Republish : '';
+            document.getElementById('sp-detail').value = currentSanPham.Detail || '';
+            document.getElementById('sp-status').value = currentSanPham.Status ?? 0;
+            document.getElementById('sp-quantity').value = currentSanPham.Quantity ?? 0;
+            document.getElementById('sp-page-number').value = (currentSanPham.PageNumber && currentSanPham.PageNumber !== -1) ? currentSanPham.PageNumber : '';
+            document.getElementById('sp-discount').value = currentSanPham.Discount || '';
+            document.getElementById('sp-sale-price').value = currentSanPham.SalePrice || 0;
+            document.getElementById('sp-language').value = currentSanPham.Language || '';
+            if (currentSanPham.Date) {
+                const date = new Date(currentSanPham.Date);
                 document.getElementById('sp-date').value = date.toISOString().split('T')[0];
             }
-            document.getElementById('sp-sold-quantity').value = (sanPham.SoldQuantity && sanPham.SoldQuantity !== -1) ? sanPham.SoldQuantity : '';
-            document.getElementById('sp-url').value = sanPham.URL || '';
-            document.getElementById('sp-seo-keyword').value = sanPham.SEOKeyword || '';
+            document.getElementById('sp-sold-quantity').value = (currentSanPham.SoldQuantity && currentSanPham.SoldQuantity !== -1) ? currentSanPham.SoldQuantity : '';
+            document.getElementById('sp-url').value = currentSanPham.URL || '';
+            document.getElementById('sp-seo-keyword').value = currentSanPham.SEOKeyword || '';
 
             // Cập nhật document title (tab browser)
-            document.title = sanPham.Name + ' - Cập Nhật Sản Phẩm';
+            document.title = currentSanPham.Name + ' - Cập Nhật Sản Phẩm';
 
             // Cập nhật page header
             const header = document.querySelector('h2');
             if (header) {
-                header.textContent = sanPham.Name + ' (ID: ' + sanPhamId + ')';
+                header.textContent = currentSanPham.Name + ' (ID: ' + sanPhamId + ')';
             }
         }
     } catch (error) {
@@ -1335,6 +1337,40 @@ async function AddSelectedKhoMapping() {
     }
 }
 
+// Mapping với sản phẩm kho có Id bằng Id sản phẩm hiện tại
+async function AddAutoKhoMapping() {
+    const button = document.getElementById('auto-mapping-btn');
+    // Khóa nút để tránh click 2 lần
+    button.disabled = true;
+
+    try {
+        ShowCircleLoader();
+        const resultText = await PostJSON('/SanPham/AddKhoMapping', {
+            SanPhamBanId: parseInt(sanPhamId),
+            SanPhamKhoId: parseInt(currentSanPham.SanPhamKhoId),
+            Quantity: 1
+        });
+        RemoveCircleLoader();
+
+        const result = JSON.parse(resultText);
+        if (result.State !== 0) {
+            button.disabled = false;
+            CreateMustClickOkModal('Lỗi: ' + result.Message);
+            return;
+        }
+
+        // Tính lại giá bán, giá bìa, chiết khấu
+        await CalculateSalePriceAuto();
+
+        // Reload mapping list, trạng thái nút được cập nhật theo danh sách
+        await LoadKhoMappingList();
+    } catch (error) {
+        RemoveCircleLoader();
+        button.disabled = false;
+        CreateMustClickOkModal('Lỗi kết nối: ' + error.message);
+    }
+}
+
 // Load danh sách mapping
 async function LoadKhoMappingList() {
     try {
@@ -1356,6 +1392,14 @@ async function LoadKhoMappingList() {
 function RenderKhoMappingTable() {
     const tbody = document.getElementById('mapping-tbody');
     document.getElementById('mapping-count').textContent = currentMappingList.length;
+
+    // Enable/disable "Mapping Tự Động" button - chỉ enable khi chưa có mapping nào
+    const autoMappingBtn = document.getElementById('auto-mapping-btn');
+    if (autoMappingBtn) {
+        autoMappingBtn.disabled = currentMappingList.length !== 0;
+        autoMappingBtn.style.opacity = autoMappingBtn.disabled ? '0.5' : '1';
+        autoMappingBtn.style.cursor = autoMappingBtn.disabled ? 'not-allowed' : 'pointer';
+    }
 
     // Enable/disable "Chép Dữ Liệu" button - chỉ enable khi có đúng 1 mapping
     const copyBtn = document.getElementById('copy-data-btn');

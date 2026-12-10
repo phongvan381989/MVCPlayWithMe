@@ -455,6 +455,31 @@ namespace MVCPlayWithMe.General
             return src;
         }
 
+        public static string GetAbsoluteComboMediaFolderPath(string comboId)
+        {
+            string path = absoluteComboMediaFolderPath + comboId + urlSeperator;
+            if (!Directory.Exists(path))
+            {
+                path = null;
+            }
+            return path;
+        }
+
+        public static List<string> GetAbsoluteComboImage(string comboId)
+        {
+            List<string> src = new List<string>();
+
+            string path = absoluteComboMediaFolderPath + comboId + urlSeperator;
+            if (!Directory.Exists(path))
+            {
+                return src;
+            }
+
+            string[] files = Directory.GetFiles(path);
+
+            return files.ToList();
+        }
+
         //// Lấy ảnh đầu tiên của imageSrc cho nhanh
         //public static string GetFirstProductImageSrc(string productId)
         //{

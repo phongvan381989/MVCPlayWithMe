@@ -1,4 +1,5 @@
-﻿using MVCPlayWithMe.General;
+﻿using MVCPlayWithMe.Controllers.ProductSupporting;
+using MVCPlayWithMe.General;
 using MVCPlayWithMe.Models.Customer;
 using MVCPlayWithMe.Models.Order;
 using MVCPlayWithMe.Models.SanPhamModel;
@@ -119,7 +120,7 @@ namespace MVCPlayWithMe.Models.ProductModel
         }
 
         //AddNewProsFromCSVPromise
-        public static async Task<MySqlResultState> AddNewProsFromCSVPromise(List<ProductFromCsv> products, int publisherId)
+        public static async Task<MySqlResultState> AddNewProsFromCSVPromise(ProductFromCsv product, int publisherId)
         {
             MySqlResultState result = new MySqlResultState();
             try
@@ -133,118 +134,115 @@ namespace MVCPlayWithMe.Models.ProductModel
                         new Dictionary<string, int>(
                             StringComparer.OrdinalIgnoreCase);
 
-                    foreach (var item in products)
-                    {
-                        int comboId;
+                    int comboId;
 
-                        if (string.IsNullOrEmpty(item.comboName))
+                    if (string.IsNullOrEmpty(product.comboName))
+                    {
+                        comboId = -1;// m?c d?nh
+                    }
+                    // dã có cache
+                    else if (comboCache.ContainsKey(product.comboName))
+                    {
+                        comboId = comboCache[product.comboName];
+                    }
+                    else
+                    {
+                        object comboIdResult;
+                        // tìm combo trong DB
+                        using (MySqlCommand getComboCmd = new MySqlCommand(
+                            @"SELECT id
+                            FROM tbCombo
+                            WHERE Name = @name
+                            LIMIT 1",
+                            conn))
                         {
-                            comboId = -1;// m?c d?nh
+                            getComboCmd.Parameters.AddWithValue(
+                                "@name",
+                                product.comboName);
+
+                            comboIdResult =
+                                await getComboCmd.ExecuteScalarAsync();
                         }
-                        // dã có cache
-                        else if (comboCache.ContainsKey(item.comboName))
+                        // chua có -> insert
+                        if (comboIdResult == null)
                         {
-                            comboId = comboCache[item.comboName];
+                            using (MySqlCommand insertComboCmd = new MySqlCommand(
+                                @"INSERT INTO tbCombo(name)
+                            VALUES(@name);
+                            SELECT LAST_INSERT_ID();",
+                                conn))
+                            {
+                                insertComboCmd.Parameters.AddWithValue(
+                                    "@name",
+                                    product.comboName);
+
+                                comboId = Convert.ToInt32(
+                                    await insertComboCmd.ExecuteScalarAsync());
+                            }
                         }
                         else
                         {
-                            object comboIdResult;
-                            // tìm combo trong DB
-                            using (MySqlCommand getComboCmd = new MySqlCommand(
-                                @"SELECT id
-                                FROM tbCombo
-                                WHERE Name = @name
-                                LIMIT 1",
-                                conn))
-                            {
-                                getComboCmd.Parameters.AddWithValue(
-                                    "@name",
-                                    item.comboName);
-
-                                comboIdResult =
-                                    await getComboCmd.ExecuteScalarAsync();
-                            }
-                            // chua có -> insert
-                            if (comboIdResult == null)
-                            {
-                                using (MySqlCommand insertComboCmd = new MySqlCommand(
-                                    @"INSERT INTO tbCombo(name)
-                                VALUES(@name);
-                                SELECT LAST_INSERT_ID();",
-                                    conn))
-                                {
-                                    insertComboCmd.Parameters.AddWithValue(
-                                        "@name",
-                                        item.comboName);
-
-                                    comboId = Convert.ToInt32(
-                                        await insertComboCmd.ExecuteScalarAsync());
-                                }
-                            }
-                            else
-                            {
-                                comboId = Convert.ToInt32(comboIdResult);
-                            }
-
-                            comboCache[item.comboName] = comboId;
+                            comboId = Convert.ToInt32(comboIdResult);
                         }
 
-                        // insert product
-                        using (MySqlCommand insertProductCmd = new MySqlCommand(
-                            @"INSERT INTO tbproducts
-                            (
-                                Code,
-                                Name,
-                                ComboId,
-                                BookCoverPrice,
-                                PublisherId,
-                                Quantity,
-                                Discount,
-                                Date
-                            )
-                            VALUES
-                            (
-                                @code,
-                                @name,
-                                @comboId,
-                                @bookCoverPrice,
-                                @publisherId,
-                                @quantity,
-                                @discount,
-                                CURDATE()
-                            );
-                            SELECT LAST_INSERT_ID();",
-                            conn))
-                        {
-                            insertProductCmd.Parameters.AddWithValue(
-                                "@name",
-                                item.productName);
+                        comboCache[product.comboName] = comboId;
+                    }
 
-                            insertProductCmd.Parameters.AddWithValue(
-                                "@comboId",
-                                comboId);
+                    // insert product
+                    using (MySqlCommand insertProductCmd = new MySqlCommand(
+                        @"INSERT INTO tbproducts
+                        (
+                            Code,
+                            Name,
+                            ComboId,
+                            BookCoverPrice,
+                            PublisherId,
+                            Quantity,
+                            Discount,
+                            Date
+                        )
+                        VALUES
+                        (
+                            @code,
+                            @name,
+                            @comboId,
+                            @bookCoverPrice,
+                            @publisherId,
+                            @quantity,
+                            @discount,
+                            CURDATE()
+                        );
+                        SELECT LAST_INSERT_ID();",
+                        conn))
+                    {
+                        insertProductCmd.Parameters.AddWithValue(
+                            "@name",
+                            product.productName);
 
-                            insertProductCmd.Parameters.AddWithValue(
-                                "@bookCoverPrice",
-                                item.bookCoverPrice);
+                        insertProductCmd.Parameters.AddWithValue(
+                            "@comboId",
+                            comboId);
 
-                            insertProductCmd.Parameters.AddWithValue(
-                                "@publisherId",
-                                publisherId);
+                        insertProductCmd.Parameters.AddWithValue(
+                            "@bookCoverPrice",
+                            product.bookCoverPrice);
 
-                            insertProductCmd.Parameters.AddWithValue(
-                                "@quantity",
-                                item.quantity);
+                        insertProductCmd.Parameters.AddWithValue(
+                            "@publisherId",
+                            publisherId);
 
-                            insertProductCmd.Parameters.AddWithValue(
-                                "@discount",
-                                item.discount);
-                            insertProductCmd.Parameters.AddWithValue(
-                                "@code",
-                                item.code);
+                        insertProductCmd.Parameters.AddWithValue(
+                            "@quantity",
+                            product.quantity);
 
-                            int productId = Convert.ToInt32(await insertProductCmd.ExecuteScalarAsync());
-                        }
+                        insertProductCmd.Parameters.AddWithValue(
+                            "@discount",
+                            product.discount);
+                        insertProductCmd.Parameters.AddWithValue(
+                            "@code",
+                            product.code);
+
+                        result.myAnything = Convert.ToInt32(await insertProductCmd.ExecuteScalarAsync());
                     }
                 }
             }
@@ -1009,9 +1007,15 @@ namespace MVCPlayWithMe.Models.ProductModel
 
                         var scalar = await cmd.ExecuteScalarAsync();
                         result.myAnythingLong = scalar != null ? Convert.ToInt64(scalar) : 0;
-                        if (result.myAnythingLong == -2) { result.State = EMySqlResultState.EXIST; result.Message = "Code is exist"; }
-                        else if (result.myAnythingLong == -3) { result.State = EMySqlResultState.EXIST; result.Message = "Barcode is exist"; }
                         result.myAnything = Convert.ToInt32(result.myAnythingLong);
+                        if (result.myAnythingLong == -2)
+                        {
+                            result.State = EMySqlResultState.EXIST; result.Message = "Code is exist";
+                        }
+                        else if (result.myAnythingLong == -3)
+                        {
+                            result.State = EMySqlResultState.EXIST; result.Message = "Barcode is exist";
+                        }
                     }
                 }
                 catch (Exception ex) { Common.SetResultException(ex, result); }

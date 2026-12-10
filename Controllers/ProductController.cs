@@ -248,6 +248,13 @@ namespace MVCPlayWithMe.Controllers
                  );
 
              MySqlResultState result = await ProductMySql.AddNewProAsync(pro);
+
+            if (result.State == EMySqlResultState.OK)
+            {
+                // Tạo sản phẩm mới kèm mapping với sản phẩm trong kho
+                result = await CommonProductSupporting.CreateSanPhamVoibenhoFromProductIdWithMapping(result.myAnything);
+            }
+
             return JsonConvert.SerializeObject(result);
         }
 
@@ -271,7 +278,25 @@ namespace MVCPlayWithMe.Controllers
                 }
                 else
                 {
-                   result = await ProductMySql.AddNewProsFromCSVPromise(products, publisherId);
+                    foreach (var product in products)
+                    {
+                        if (string.IsNullOrWhiteSpace(product.productName))
+                        {
+                            result.State = EMySqlResultState.ERROR;
+                            result.Message = "Tên sản phẩm không được để trống.";
+                            return JsonConvert.SerializeObject(result);
+                        }
+                        result = await ProductMySql.AddNewProsFromCSVPromise(product, publisherId);
+
+                        if(result.State != EMySqlResultState.OK)
+                        {
+                            return JsonConvert.SerializeObject(result);
+                        }
+
+                        // Tạo sản phẩm mới kèm mapping với sản phẩm trong kho
+                        result = await CommonProductSupporting.CreateSanPhamVoibenhoFromProductIdWithMapping(result.myAnything);
+                    }
+
                 }
             }
             catch (Exception ex)
@@ -2433,6 +2458,7 @@ namespace MVCPlayWithMe.Controllers
             }
         }
 
+        [HttpGet]
         public async Task<string> CreateSanPhamVoibenhoFromProductId(int id)
         {
             if ((await AuthentAdministratorAsync()) == null)
@@ -2440,21 +2466,8 @@ namespace MVCPlayWithMe.Controllers
                 return JsonConvert.SerializeObject(new MySqlResultState(EMySqlResultState.AUTHEN_FAIL, MySqlResultState.authenFailMessage));
             }
 
-            // Tạo sản phẩm mới
-            MySqlResultState result = await ProductMySql.CreateSanPhamVoibenhoFromProductId(id);
-
-            // tạo mapping cho sản phẩm mới
-            if (result.State == EMySqlResultState.OK)
-            {
-                SanPhamMapping mapping = new SanPhamMapping
-                {
-                    SanPhamBanId = result.myAnything,
-                    SanPhamKhoId = id,
-                    Quantity = 1,
-                };
-
-                result = await SanPhamMappingMySql.InsertAsync(mapping);
-            }
+            // Tạo sản phẩm mới kèm mapping với sản phẩm trong kho
+            MySqlResultState result = await CommonProductSupporting.CreateSanPhamVoibenhoFromProductIdWithMapping(id);
 
             return JsonConvert.SerializeObject(result);
         }

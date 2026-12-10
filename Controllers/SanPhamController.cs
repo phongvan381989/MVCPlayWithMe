@@ -363,7 +363,6 @@ namespace MVCPlayWithMe.Controllers
                 {
                     await conn.OpenAsync();
 
-
                     // 2. Lấy danh sách sản phẩm trong combo (từ tbProducts)
                     Combo combo = await ComboMySql.GetComboAsync(comboId);
 
@@ -404,7 +403,7 @@ namespace MVCPlayWithMe.Controllers
                         Status = ESanPhamStatus.DANG_KINH_DOANH,
                         Code = "", // Để trống
                         Barcode = "", // Để trống
-                        Detail = "" // Để trống
+                        Detail = combo.detail
                     };
 
                     // 6. Insert sản phẩm
@@ -662,6 +661,86 @@ namespace MVCPlayWithMe.Controllers
             }
 
             return JsonConvert.SerializeObject(result);
+        }
+
+        /// <summary>
+        /// Thêm ảnh cho sản phẩm từ file có sẵn trên server (không xử lý video).
+        /// Convert sang WebP + sinh bản 320, sau đó lưu kích thước vào tb_san_pham_media.
+        /// File nguồn được giữ nguyên.
+        /// Để private: nếu public thì MVC coi là action, client gọi được với đường dẫn tùy ý.
+        /// </summary>
+        /// <param name="sanPhamId">Id sản phẩm bán</param>
+        /// <param name="sanPhamName">Tên sản phẩm, dùng để đặt tên file</param>
+        /// <param name="sourceFilePath">Đường dẫn tuyệt đối của file nguồn trên server</param>
+        /// <param name="displayOrder">Thứ tự hiển thị</param>
+        private async Task<MySqlResultState> AddImageFromServerFileCore(int sanPhamId, string sanPhamName,
+            string sourceFilePath, int displayOrder = 38)
+        {
+            MySqlResultState result = new MySqlResultState();
+
+            try
+            {
+                if (!System.IO.File.Exists(sourceFilePath))
+                {
+                    result.State = EMySqlResultState.ERROR;
+                    result.Message = $"Không tìm thấy file: {sourceFilePath}";
+                    return result;
+                }
+
+                if (!Common.ImageExtensions.Contains(Path.GetExtension(sourceFilePath).ToLower()))
+                {
+                    result.State = EMySqlResultState.INVALID;
+                    result.Message = $"File không phải ảnh: {sourceFilePath}";
+                    return result;
+                }
+
+                string path = Common.GetAbsoluteSanPhamMediaFolderPath(sanPhamId.ToString());
+                if (path == null)
+                {
+                    path = Common.CreateAbsoluteSanPhamMediaFolderPath(sanPhamId.ToString());
+                }
+
+                // Copy vào thư mục media vì hàm convert sẽ xóa file đầu vào
+                string newFileName = Common.GenerateImageFileName(sanPhamName, Path.GetFileName(sourceFilePath));
+                string saveToFileLoc = Path.Combine(path, newFileName);
+                System.IO.File.Copy(sourceFilePath, saveToFileLoc, overwrite: true);
+
+                var (width, height, fileName) = Common.ConvertSanPhamImageToWebP_Thumbnail(saveToFileLoc);
+                if (width == 0 || height == 0)
+                {
+                    result.State = EMySqlResultState.ERROR;
+                    result.Message = $"Failed to convert image to WebP: {saveToFileLoc}";
+                    return result;
+                }
+
+                result = await SanPhamMediaMySql.InsertAsync(new SanPhamMedia
+                {
+                    SanPhamId = sanPhamId,
+                    MediaType = "image",
+                    FileName = fileName,
+                    Title = "",
+                    AltText = "",
+                    Description = "",
+                    PosterImage = "",
+                    Width = width,
+                    Height = height,
+                    DisplayOrder = displayOrder
+                });
+                if (result.State != EMySqlResultState.OK)
+                {
+                    MyLogger.GetInstance().Warn($"Failed to insert media metadata: {result.Message}");
+                    return result;
+                }
+
+                result.Message = "Thêm ảnh thành công: " + fileName;
+                MyLogger.GetInstance().Info($"Added image: {sourceFilePath} -> {fileName}");
+            }
+            catch (Exception ex)
+            {
+                Common.SetResultException(ex, result);
+            }
+
+            return result;
         }
 
         public async Task<MySqlResultState> RenameMediaCore(int sanPhamId,
@@ -1145,7 +1224,8 @@ namespace MVCPlayWithMe.Controllers
             return JsonConvert.SerializeObject(result);
         }
 
-        private async Task<MySqlResultState> CopyImagesFromKhoProductCore(string sanPhamName, int sanPhamBanId, int sanPhamKhoId)
+        private async Task<MySqlResultState> CopyImagesFromKhoProductCore(string sanPhamName,
+            int sanPhamBanId, int sanPhamKhoId)
         {
             MySqlResultState result = new MySqlResultState();
 
@@ -1266,11 +1346,26 @@ namespace MVCPlayWithMe.Controllers
                 string comboFolderPath = Common.CreateAbsoluteSanPhamMediaFolderPath(sanPhamId.ToString());
                 string comboThumbnailForderPath = Common.GetAbsoluteThumbnailSanPhamMediaFolderPath(sanPhamId.ToString());
 
+                int copiedCount = 0;
+                // Copy ảnh của combo
+                List<string> absoComboImage = Common.GetAbsoluteComboImage(comboId.ToString());
+                if (absoComboImage != null && absoComboImage.Count > 0)
+                {
+                    foreach (var comboImagePath in absoComboImage)
+                    {
+                        await AddImageFromServerFileCore(sanPhamId, copiedCount.ToString(), comboImagePath, copiedCount);
+                        copiedCount++;
+                    }
+                }
+
                 // 5. Lấy DisplayOrder hiện tại lớn nhất
                 List<SanPhamMedia> existingMedia = await SanPhamMediaMySql.GetAllBySanPhamComboIdAsync(comboId);
                 int nextDisplayOrder = await SanPhamMediaMySql.GetMaxDisplayOrderBySanPhamId(sanPhamId);
+                if(nextDisplayOrder <= copiedCount)
+                {
+                    nextDisplayOrder = copiedCount;
+                }
 
-                int copiedCount = 0;
                 List<string> copiedFrom = new List<string>();
 
                 // Copy ảnh bìa từ mỗi sản phẩm lẻ
@@ -1297,7 +1392,6 @@ namespace MVCPlayWithMe.Controllers
                     // Copy ảnh thumbnail
                     System.IO.File.Copy(Path.Combine(singlgThumbnailProductFolder, media.FileName),
                         Path.Combine(comboThumbnailForderPath, media.FileName), overwrite: true);
-
 
                     // Tạo metadata
                     result = await SanPhamMediaMySql.InsertAsync(new SanPhamMedia
@@ -1465,7 +1559,7 @@ namespace MVCPlayWithMe.Controllers
                 if (mappings == null || mappings.Count == 0)
                 {
                     // Cập nhật trạng thái sang dừng bán (ngưng bán) nếu chưa có mapping
-                    await SanPhamMySql.UpdateStatusAsync(sanPhamId, ESanPhamStatus.NGUNG_KINH_DOANH);
+                    await SanPhamMySql.UpdateStatusAsync(sanPhamId, ESanPhamStatus.TAM_HET_HANG);
 
                     result.State = EMySqlResultState.ERROR;
                     result.Message = "Chưa có mapping sản phẩm kho. Vui lòng mapping trước khi tính giá. Sản phấm tạm thời dừng bán";

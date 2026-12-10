@@ -469,8 +469,6 @@ namespace MVCPlayWithMe.Controllers.ProductSupporting
                         if (mySqlResult.State != EMySqlResultState.OK)
                         {
                             result.GetValueFrom(mySqlResult);
-                            result.Message = result.Message;
-                            result.myJson = trackObj;
                             return;
                         }
                     }

@@ -2,6 +2,7 @@
 using MVCPlayWithMe.Models;
 using MVCPlayWithMe.Models.Order;
 using MVCPlayWithMe.Models.ProductModel;
+using MVCPlayWithMe.Models.SanPhamModel;
 using MVCPlayWithMe.OpenPlatform;
 using MVCPlayWithMe.OpenPlatform.API.LazadaAPI;
 using MVCPlayWithMe.OpenPlatform.API.ShopeeAPI.ShopeeCreateProduct;
@@ -783,6 +784,27 @@ namespace MVCPlayWithMe.Controllers.ProductSupporting
                 Common.SetResultException(ex, reuslt);
             }
             return reuslt;
+        }
+
+        public static async Task<MySqlResultState> CreateSanPhamVoibenhoFromProductIdWithMapping(int id)
+        {
+            // Tạo sản phẩm mới
+            MySqlResultState result = await ProductMySql.CreateSanPhamVoibenhoFromProductId(id);
+
+            // tạo mapping cho sản phẩm mới
+            if (result.State == EMySqlResultState.OK)
+            {
+                SanPhamMapping mapping = new SanPhamMapping
+                {
+                    SanPhamBanId = result.myAnything,
+                    SanPhamKhoId = id,
+                    Quantity = 1,
+                };
+
+                result = await SanPhamMappingMySql.InsertAsync(mapping);
+            }
+
+            return result;
         }
     }
 }
