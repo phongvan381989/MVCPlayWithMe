@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 
 namespace MVCPlayWithMe.OpenPlatform.Model.TikTokApp.TikTokOrder
 {
@@ -52,9 +52,9 @@ namespace MVCPlayWithMe.OpenPlatform.Model.TikTokApp.TikTokOrder
         public const string COMPLETED = "COMPLETED";
 
         /// <summary>
-        /// The order has been cancelled.
+        /// The order has been cancel.
         /// </summary>
-        public const string CANCELLED = "CANCELLED";
+        public const string CANCEL = "CANCEL";
 
         /// <summary>
         /// All valid order statuses
@@ -69,7 +69,7 @@ namespace MVCPlayWithMe.OpenPlatform.Model.TikTokApp.TikTokOrder
             IN_TRANSIT,
             DELIVERED,
             COMPLETED,
-            CANCELLED
+            CANCEL
         };
 
         /// <summary>
@@ -111,7 +111,7 @@ namespace MVCPlayWithMe.OpenPlatform.Model.TikTokApp.TikTokOrder
                     return "Đã giao hàng";
                 case COMPLETED:
                     return "Hoàn thành";
-                case CANCELLED:
+                case CANCEL:
                     return "Đã hủy";
                 default:
                     return status;
@@ -142,13 +142,13 @@ namespace MVCPlayWithMe.OpenPlatform.Model.TikTokApp.TikTokOrder
         public static readonly string[] FinalStatuses = new string[]
         {
             COMPLETED,
-            CANCELLED
+            CANCEL
         };
 
         /// <summary>
-        /// Check if order can be cancelled
+        /// Check if order can be cancel
         /// </summary>
-        public static bool CanBeCancelled(string status)
+        public static bool CanBeCancel(string status)
         {
             return status == UNPAID || status == ON_HOLD || status == AWAITING_SHIPMENT;
         }
@@ -162,11 +162,11 @@ namespace MVCPlayWithMe.OpenPlatform.Model.TikTokApp.TikTokOrder
         }
 
         /// <summary>
-        /// Check if order is in final state (completed or cancelled)
+        /// Check if order is in final state (completed or cancel)
         /// </summary>
         public static bool IsFinal(string status)
         {
-            return status == COMPLETED || status == CANCELLED;
+            return status == COMPLETED || status == CANCEL;
         }
 
         /// <summary>

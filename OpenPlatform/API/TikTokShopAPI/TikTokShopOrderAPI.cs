@@ -455,7 +455,7 @@ namespace MVCPlayWithMe.OpenPlatform.API.TikTokShopAPI
         // NOTE: API lấy danh sách order đã đủ thông tin
         public static async Task<List<TikTokOrder>> TikTokGetOrdersStatusCanceledAsync(TikTokOrderTimeRange timeRange)
         {
-            return await TikTokGetAllOrdersAsync(timeRange, TikTokOrderStatus.CANCELLED);
+            return await TikTokGetAllOrdersAsync(timeRange, TikTokOrderStatus.CANCEL);
         }
 
         // NOTE: API lấy danh sách order đã đủ thông tin

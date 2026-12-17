@@ -639,7 +639,7 @@ namespace MVCPlayWithMe.Controllers
             if (orderStatusPush.order_status != TikTokOrderStatus.UNPAID &&
                 orderStatusPush.order_status != TikTokOrderStatus.ON_HOLD &&
                 orderStatusPush.order_status != TikTokOrderStatus.AWAITING_SHIPMENT &&
-                orderStatusPush.order_status != TikTokOrderStatus.CANCELLED)
+                orderStatusPush.order_status != TikTokOrderStatus.CANCEL)
             {
                 return;
             }
@@ -648,7 +648,7 @@ namespace MVCPlayWithMe.Controllers
             {
                 await conn.OpenAsync();
 
-                if (orderStatusPush.order_status == TikTokOrderStatus.CANCELLED)
+                if (orderStatusPush.order_status == TikTokOrderStatus.CANCEL)
                 {
                     // Lưu vào bảng check đơn hủy nhưng đã đóng
                     await ECommerceOrderReturnShopMySql.InsertIfPackedAsync(orderStatusPush.order_id,
@@ -664,7 +664,7 @@ namespace MVCPlayWithMe.Controllers
 
                 // Xác định trạng thái mới
                 ECommerceOrderStatus status = ECommerceOrderStatus.BOOKED;
-                if (orderStatusPush.order_status == TikTokOrderStatus.CANCELLED)
+                if (orderStatusPush.order_status == TikTokOrderStatus.CANCEL)
                 {
                     status = ECommerceOrderStatus.UNBOOKED;
                 }
@@ -672,7 +672,7 @@ namespace MVCPlayWithMe.Controllers
                 // Kiểm tra xem có cần update quantity không
                 if (!TikiMySql.IsNeedUpdateQuantityOfProductInWarehouseFromOrderStatus(status, oldStatus))
                 {
-                    if (orderStatusPush.order_status == TikTokOrderStatus.CANCELLED &&
+                    if (orderStatusPush.order_status == TikTokOrderStatus.CANCEL &&
                         oldStatus == ECommerceOrderStatus.PACKED)
                     {
                         // Đơn đã đóng và bị hủy - cần cập nhật lại quantity
