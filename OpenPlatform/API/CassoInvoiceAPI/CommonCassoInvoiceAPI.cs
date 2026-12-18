@@ -260,7 +260,7 @@ namespace MVCPlayWithMe.OpenPlatform.API.CassoInvoiceAPI
 
             foreach (var price in order.list_model_discounted_price)
             {
-                if (price <= 0)
+                if (price < 0)
                 {
                     MyLogger.GetInstance().Warn($"Order {order.code} has invalid discounted price: {price}. Cannot issue invoice.");
                     return false;

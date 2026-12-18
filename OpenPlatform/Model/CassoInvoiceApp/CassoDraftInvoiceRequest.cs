@@ -184,7 +184,9 @@ namespace MVCPlayWithMe.OpenPlatform.Model.CassoInvoiceApp
 
                     items.Add(new OpenApiLineItemInput
                     {
-                        goodsNature = "Hàng hóa",
+                        // các giá trị có thể theo tài liệu casso:
+                        // [Hàng hóa, Khuyến mại, Ghi chú/diễn giải]
+                        goodsNature = price > 0 ? "Hàng hóa" : "Khuyến mại",
                         catalogItemId = Guid.NewGuid().ToString(),
                         itemCode = "",
                         itemName = itemName,
