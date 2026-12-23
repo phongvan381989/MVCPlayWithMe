@@ -200,6 +200,7 @@ namespace MVCPlayWithMe.OpenPlatform.Model.CassoInvoiceApp
                 }
             }
 
+             
             // Thêm dòng ghi chú mã đơn hàng
             items.Add(new OpenApiLineItemInput
             {

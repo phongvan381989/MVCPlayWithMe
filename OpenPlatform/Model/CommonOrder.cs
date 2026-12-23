@@ -270,8 +270,8 @@ namespace MVCPlayWithMe.OpenPlatform.Model
                 listItemName.Add(e.item_name);
                 listModelName.Add(e.model_name);
 
-                list_model_discounted_price.Add((float)(e.discounted_price - e.discount_from_voucher_seller));
-                list_model_original_price.Add((float)e.original_price);
+                list_model_discounted_price.Add((float)((e.discounted_price - e.discount_from_voucher_seller) / e.quantity_purchased));
+                list_model_original_price.Add((float)(e.original_price / e.quantity_purchased));
             }
         }
 
@@ -286,7 +286,7 @@ namespace MVCPlayWithMe.OpenPlatform.Model
                 int index = listItemId.FindIndex(x => x == e.item_id);
                 if (index >= 0)
                 {
-                    list_model_discounted_price[index] = list_model_discounted_price[index] -(float)e.discount_from_voucher_seller;
+                    list_model_discounted_price[index] = list_model_discounted_price[index] -(float)((e.discount_from_voucher_seller / e.quantity_purchased));
                 }
             }
         }
